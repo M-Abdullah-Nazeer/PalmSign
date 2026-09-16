@@ -1,0 +1,2 @@
+import { Leaf } from 'lucide-react';
+export function Footer() { return <footer className="border-t border-emerald-950/8 py-8"><div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 text-xs text-emerald-950/45 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"><span className="flex items-center gap-2"><Leaf size={14}/> Palm Sign</span><span>Experimental digital graphics • No raw camera storage</span></div></footer>; }
