@@ -1023,14 +1023,19 @@ var _s = __turbopack_context__.k.signature();
 'use client';
 ;
 ;
-function distance(a, b) {
-    return Math.hypot(a.x - b.x, a.y - b.y);
+const PALM_LANDMARKS = [
+    0,
+    5,
+    9,
+    13,
+    17
+];
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
 }
 function createPalmBounds(points, width, height) {
     const palmPoints = PALM_LANDMARKS.map((index)=>points[index]).filter((point)=>Boolean(point));
-    if (palmPoints.length < 4) {
-        return null;
-    }
+    if (palmPoints.length < 4) return null;
     const xs = palmPoints.map((point)=>point.x * width);
     const ys = palmPoints.map((point)=>point.y * height);
     const minX = Math.min(...xs);
@@ -1039,9 +1044,10 @@ function createPalmBounds(points, width, height) {
     const maxY = Math.max(...ys);
     const palmWidth = Math.max(1, maxX - minX);
     const palmHeight = Math.max(1, maxY - minY);
-    // Extra room around the palm so the major creases are not clipped.
-    const paddingX = palmWidth * 0.32;
-    const paddingY = palmHeight * 0.38;
+    // Keep the crop focused on the palm. Too much background makes
+    // edge/texture detection look like "creases".
+    const paddingX = palmWidth * 0.28;
+    const paddingY = palmHeight * 0.32;
     return {
         left: clamp(Math.floor(minX - paddingX), 0, width - 1),
         top: clamp(Math.floor(minY - paddingY), 0, height - 1),
@@ -1049,26 +1055,13 @@ function createPalmBounds(points, width, height) {
         bottom: clamp(Math.ceil(maxY + paddingY), 1, height)
     };
 }
-function grayscale(data, index) {
-    return data[index] * 0.299 + data[index + 1] * 0.587 + data[index + 2] * 0.114;
-}
-function getLocalMean(gray, width, height, x, y, radius) {
-    let sum = 0;
-    let count = 0;
-    const startX = Math.max(0, x - radius);
-    const endX = Math.min(width - 1, x + radius);
-    const startY = Math.max(0, y - radius);
-    const endY = Math.min(height - 1, y + radius);
-    for(let yy = startY; yy <= endY; yy += 1){
-        for(let xx = startX; xx <= endX; xx += 1){
-            sum += gray[yy * width + xx];
-            count += 1;
-        }
-    }
-    return count > 0 ? sum / count : gray[y * width + x];
+function sample(gray, width, height, x, y) {
+    const xx = clamp(Math.round(x), 0, width - 1);
+    const yy = clamp(Math.round(y), 0, height - 1);
+    return gray[yy * width + xx];
 }
 function createCreaseImage(video, points) {
-    if (video.videoWidth === 0 || video.videoHeight === 0 || points.length < 18) {
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth < 160 || video.videoHeight < 160 || points.length < 18) {
         return null;
     }
     const sourceWidth = video.videoWidth;
@@ -1080,12 +1073,14 @@ function createCreaseImage(video, points) {
         willReadFrequently: true
     });
     if (!sourceContext) return null;
-    sourceContext.save();
+    /*
+   * The detector is displayed as a selfie/mirrored view. Mirror the frame
+   * and the landmarks into the same coordinate system before cropping.
+   */ sourceContext.save();
     sourceContext.translate(sourceWidth, 0);
     sourceContext.scale(-1, 1);
     sourceContext.drawImage(video, 0, 0, sourceWidth, sourceHeight);
     sourceContext.restore();
-    // MediaPipe coordinates are mirrored to match the displayed selfie view.
     const mirroredPoints = points.map((point)=>({
             ...point,
             x: 1 - point.x
@@ -1094,7 +1089,7 @@ function createCreaseImage(video, points) {
     if (!bounds) return null;
     const cropWidth = bounds.right - bounds.left;
     const cropHeight = bounds.bottom - bounds.top;
-    if (cropWidth < 80 || cropHeight < 80) return null;
+    if (cropWidth < 100 || cropHeight < 100) return null;
     const cropCanvas = document.createElement('canvas');
     cropCanvas.width = cropWidth;
     cropCanvas.height = cropHeight;
@@ -1107,47 +1102,49 @@ function createCreaseImage(video, points) {
     const gray = new Float32Array(cropWidth * cropHeight);
     for(let i = 0; i < gray.length; i += 1){
         const p = i * 4;
-        gray[i] = image.data[p] * 0.299 + image.data[p + 1] * 0.587 + image.data[p + 2] * 0.114;
+        /*
+     * Slight green-channel emphasis is useful for typical indoor camera
+     * images because it preserves subtle skin crease contrast without
+     * turning the whole palm into a dark silhouette.
+     */ gray[i] = image.data[p] * 0.28 + image.data[p + 1] * 0.50 + image.data[p + 2] * 0.22;
     }
-    // Blur first so individual skin texture and camera noise are suppressed.
-    const blurred = new Float32Array(gray.length);
+    /*
+   * Small Gaussian-like blur. This suppresses pores and JPEG/camera noise
+   * while keeping the larger crease structures.
+   */ const blurred = new Float32Array(gray.length);
     for(let y = 1; y < cropHeight - 1; y += 1){
         for(let x = 1; x < cropWidth - 1; x += 1){
             let sum = 0;
-            let weight = 0;
             for(let dy = -1; dy <= 1; dy += 1){
                 for(let dx = -1; dx <= 1; dx += 1){
-                    const w = dx === 0 && dy === 0 ? 4 : 1;
-                    sum += gray[(y + dy) * cropWidth + x + dx] * w;
-                    weight += w;
+                    const weight = dx === 0 && dy === 0 ? 4 : 1;
+                    sum += gray[(y + dy) * cropWidth + (x + dx)] * weight;
                 }
             }
-            blurred[y * cropWidth + x] = sum / weight;
+            blurred[y * cropWidth + x] = sum / 12;
         }
     }
-    // Palm ROI: use MCP/wrist landmarks only to prevent background detection.
-    const roi = new Uint8Array(cropWidth * cropHeight);
-    const roiPoints = [
-        0,
-        5,
-        9,
-        13,
-        17
-    ].map((index)=>{
-        const point = mirroredPoints[index];
-        return {
+    /*
+   * IMPORTANT:
+   * The landmarks are used only to define where the palm is.
+   * They are never drawn as the signature.
+   *
+   * The previous implementation also mixed crop coordinates with source
+   * coordinates. Here the ROI is built directly in crop coordinates from
+   * normalized landmarks and the source dimensions.
+   */ const roi = new Uint8Array(cropWidth * cropHeight);
+    const roiPoints = PALM_LANDMARKS.map((index)=>mirroredPoints[index]).filter((point)=>Boolean(point)).map((point)=>({
             x: point.x * sourceWidth - bounds.left,
             y: point.y * sourceHeight - bounds.top
-        };
-    });
+        }));
     const minX = Math.min(...roiPoints.map((p)=>p.x));
     const maxX = Math.max(...roiPoints.map((p)=>p.x));
     const minY = Math.min(...roiPoints.map((p)=>p.y));
     const maxY = Math.max(...roiPoints.map((p)=>p.y));
     const cx = (minX + maxX) / 2;
-    const padX = (maxX - minX) * 0.38;
+    const padX = (maxX - minX) * 0.46;
     const padTop = (maxY - minY) * 0.10;
-    const padBottom = (maxY - minY) * 0.48;
+    const padBottom = (maxY - minY) * 0.46;
     const polygon = [
         {
             x: minX - padX,
@@ -1163,7 +1160,7 @@ function createCreaseImage(video, points) {
         },
         {
             x: cx,
-            y: maxY + padBottom * 1.05
+            y: maxY + padBottom * 1.04
         },
         {
             x: minX - padX,
@@ -1173,7 +1170,7 @@ function createCreaseImage(video, points) {
     for(let y = 0; y < cropHeight; y += 1){
         for(let x = 0; x < cropWidth; x += 1){
             let inside = false;
-            for(let i = 0, j = polygon.length - 1; i < polygon.length; j = i++){
+            for(let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1){
                 const a = polygon[i];
                 const b = polygon[j];
                 if (a.y > y !== b.y > y && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) {
@@ -1183,8 +1180,17 @@ function createCreaseImage(video, points) {
             if (inside) roi[y * cropWidth + x] = 1;
         }
     }
-    // Multi-direction dark-line response. We do NOT connect arbitrary component pixels.
-    const response = new Float32Array(gray.length);
+    /*
+   * Crease detector:
+   *
+   * A crease is treated as a dark elongated valley. For each possible line
+   * direction, compare the centre pixel with pixels on BOTH SIDES,
+   * perpendicular to that line.
+   *
+   * This fixes the main weakness of the old detector, which compared pixels
+   * along the line direction and therefore responded strongly to blobs,
+   * texture and broad illumination changes.
+   */ const response = new Float32Array(gray.length);
     const directions = [
         [
             1,
@@ -1195,42 +1201,87 @@ function createCreaseImage(video, points) {
             1
         ],
         [
-            1,
-            1
+            0.7071,
+            0.7071
         ],
         [
-            1,
-            -1
+            0.7071,
+            -0.7071
         ]
     ];
-    for(let y = 2; y < cropHeight - 2; y += 1){
-        for(let x = 2; x < cropWidth - 2; x += 1){
+    for(let y = 3; y < cropHeight - 3; y += 1){
+        for(let x = 3; x < cropWidth - 3; x += 1){
             const index = y * cropWidth + x;
             if (!roi[index]) continue;
+            const centre = blurred[index];
             let best = 0;
             for (const [dx, dy] of directions){
-                const sideA = blurred[(y + dy) * cropWidth + x + dx];
-                const sideB = blurred[(y - dy) * cropWidth + x - dx];
-                const center = blurred[index];
-                best = Math.max(best, (sideA + sideB) / 2 - center);
+                /*
+         * Perpendicular vector to the candidate crease direction.
+         */ const px = -dy;
+                const py = dx;
+                const sideNearA = sample(blurred, cropWidth, cropHeight, x + px * 1.5, y + py * 1.5);
+                const sideNearB = sample(blurred, cropWidth, cropHeight, x - px * 1.5, y - py * 1.5);
+                const sideFarA = sample(blurred, cropWidth, cropHeight, x + px * 3, y + py * 3);
+                const sideFarB = sample(blurred, cropWidth, cropHeight, x - px * 3, y - py * 3);
+                const sides = (sideNearA + sideNearB + sideFarA + sideFarB) / 4;
+                /*
+         * Local darkness plus a mild local-contrast term. Broad dark areas
+         * are suppressed because their sides are also dark.
+         */ const contrast = Math.max(0, sides - centre);
+                const localAverage = (sample(blurred, cropWidth, cropHeight, x - 5, y) + sample(blurred, cropWidth, cropHeight, x + 5, y) + sample(blurred, cropWidth, cropHeight, x, y - 5) + sample(blurred, cropWidth, cropHeight, x, y + 5)) / 4;
+                const localContrast = Math.max(0, (localAverage - centre) * 0.55);
+                best = Math.max(best, contrast + localContrast);
             }
-            response[index] = Math.max(0, best);
+            response[index] = best;
+        }
+    }
+    /*
+   * Non-maximum suppression keeps the centre of a detected crease instead
+   * of filling the entire dark band.
+   */ const thinned = new Uint8Array(response.length);
+    for(let y = 3; y < cropHeight - 3; y += 1){
+        for(let x = 3; x < cropWidth - 3; x += 1){
+            const index = y * cropWidth + x;
+            const value = response[index];
+            if (!roi[index] || value <= 0) continue;
+            let strongerNeighbour = false;
+            for(let dy = -1; dy <= 1 && !strongerNeighbour; dy += 1){
+                for(let dx = -1; dx <= 1; dx += 1){
+                    if (dx === 0 && dy === 0) continue;
+                    if (response[(y + dy) * cropWidth + x + dx] > value) {
+                        strongerNeighbour = true;
+                        break;
+                    }
+                }
+            }
+            if (!strongerNeighbour) thinned[index] = 1;
         }
     }
     const values = [];
     for(let i = 0; i < response.length; i += 1){
-        if (roi[i] && response[i] > 0) values.push(response[i]);
+        if (roi[i] && thinned[i] && response[i] > 0) {
+            values.push(response[i]);
+        }
     }
+    if (values.length < 20) return null;
     values.sort((a, b)=>a - b);
-    if (values.length === 0) return null;
-    // Keep only the strongest ~14% of line responses.
-    const threshold = Math.max(3.5, values[Math.floor(values.length * 0.86)] ?? 3.5);
+    /*
+   * Keep a relatively small fraction of the strongest responses.
+   * This is intentionally stricter than the old 86th-percentile threshold,
+   * which could turn a large portion of the palm into one dark region.
+   */ const percentileIndex = Math.floor(values.length * 0.91);
+    const threshold = Math.max(4.0, values[Math.min(values.length - 1, percentileIndex)] ?? 4.0);
     const mask = new Uint8Array(response.length);
     for(let i = 0; i < response.length; i += 1){
-        if (roi[i] && response[i] >= threshold) mask[i] = 1;
+        if (roi[i] && thinned[i] && response[i] >= threshold) {
+            mask[i] = 1;
+        }
     }
-    // Remove isolated noise without ever joining pixels into incorrect paths.
-    const cleaned = new Uint8Array(mask.length);
+    /*
+   * Remove isolated detections. A real crease should continue for several
+   * neighbouring pixels; this also removes small pores/specular noise.
+   */ const cleaned = new Uint8Array(mask.length);
     for(let y = 1; y < cropHeight - 1; y += 1){
         for(let x = 1; x < cropWidth - 1; x += 1){
             const index = y * cropWidth + x;
@@ -1238,11 +1289,26 @@ function createCreaseImage(video, points) {
             let neighbours = 0;
             for(let dy = -1; dy <= 1; dy += 1){
                 for(let dx = -1; dx <= 1; dx += 1){
-                    if (dx !== 0 || dy !== 0) neighbours += mask[(y + dy) * cropWidth + x + dx];
+                    if (dx === 0 && dy === 0) continue;
+                    if (mask[(y + dy) * cropWidth + x + dx]) {
+                        neighbours += 1;
+                    }
                 }
             }
-            if (neighbours >= 2) cleaned[index] = 1;
+            if (neighbours >= 1) cleaned[index] = 1;
         }
+    }
+    let detectedPixels = 0;
+    for(let i = 0; i < cleaned.length; i += 1){
+        detectedPixels += cleaned[i];
+    }
+    /*
+   * If almost the entire ROI is detected, extraction has failed rather than
+   * found a meaningful crease structure. Returning null lets the UI ask for
+   * better lighting instead of presenting a blob as a signature.
+   */ const roiPixels = roi.reduce((sum, value)=>sum + value, 0);
+    if (roiPixels === 0 || detectedPixels < 18 || detectedPixels > roiPixels * 0.075) {
+        return null;
     }
     const outputCanvas = document.createElement('canvas');
     const scale = Math.min(3, Math.max(1, 1400 / Math.max(cropWidth, cropHeight)));
@@ -1250,13 +1316,17 @@ function createCreaseImage(video, points) {
     outputCanvas.height = Math.round(cropHeight * scale);
     const outputContext = outputCanvas.getContext('2d');
     if (!outputContext) return null;
-    const output = outputContext.createImageData(outputCanvas.width, outputCanvas.height);
-    const maxResponse = Math.max(1, values[Math.floor(values.length * 0.995)] ?? 1);
+    /*
+   * Draw a transparent background. The exported image contains only the
+   * extracted crease-like lines.
+   */ const output = outputContext.createImageData(outputCanvas.width, outputCanvas.height);
+    const maxResponse = values[Math.floor(values.length * 0.995)] ?? threshold;
     for(let y = 0; y < cropHeight; y += 1){
         for(let x = 0; x < cropWidth; x += 1){
             const sourceIndex = y * cropWidth + x;
             if (!cleaned[sourceIndex]) continue;
-            const alpha = Math.round(100 + Math.min(1, response[sourceIndex] / maxResponse) * 155);
+            const normalized = clamp((response[sourceIndex] - threshold) / Math.max(1, maxResponse - threshold), 0, 1);
+            const alpha = Math.round(150 + normalized * 105);
             const startX = Math.floor(x * scale);
             const startY = Math.floor(y * scale);
             const endX = Math.max(startX + 1, Math.ceil((x + 1) * scale));
@@ -1267,7 +1337,7 @@ function createCreaseImage(video, points) {
                     output.data[p] = 10;
                     output.data[p + 1] = 38;
                     output.data[p + 2] = 35;
-                    output.data[p + 3] = alpha;
+                    output.data[p + 3] = Math.max(output.data[p + 3], alpha);
                 }
             }
         }
@@ -1293,26 +1363,32 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                 setError('Camera video is not available yet.');
                 return;
             }
+            if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth <= 0 || video.videoHeight <= 0) {
+                setError('Camera is still starting. Please wait for the live image.');
+                return;
+            }
             if (points.length < 18) {
                 setError('Keep your palm inside the alignment guide first.');
                 return;
             }
             setExtracting(true);
             setError(null);
-            // Keep image processing off the React render path.
-            window.requestAnimationFrame({
+            /*
+     * Capture the current frame, not a delayed React-rendered image.
+     */ window.requestAnimationFrame({
                 "PalmPatternExtractor.useCallback[extractPalmCreases]": ()=>{
                     try {
                         const image = createCreaseImage(video, points);
                         if (!image) {
-                            setError('Could not extract the palm pattern. Try better lighting and reposition your hand.');
+                            setError('No clean crease structure was found. Try brighter, even lighting, keep your palm flat, and move slightly closer.');
                             setCreaseImage(null);
                             onExtracted?.(null);
                             return;
                         }
                         setCreaseImage(image);
                         onExtracted?.(image);
-                    } catch  {
+                    } catch (captureError) {
+                        console.warn('Palm crease extraction failed:', captureError);
                         setError('Palm crease extraction failed. Please try again.');
                         setCreaseImage(null);
                         onExtracted?.(null);
@@ -1328,26 +1404,18 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
         simulated,
         videoRef
     ]);
-    (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useEffect"])({
-        "PalmPatternExtractor.useEffect": ()=>{
-            return ({
-                "PalmPatternExtractor.useEffect": ()=>{
-                /* Camera pixels are never persisted to storage. */ }
-            })["PalmPatternExtractor.useEffect"];
+    const downloadCreaseImage = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
+        "PalmPatternExtractor.useCallback[downloadCreaseImage]": ()=>{
+            if (!creaseImage) return;
+            const link = downloadLinkRef.current;
+            if (!link) return;
+            link.href = creaseImage;
+            link.download = `palm-crease-pattern-${Date.now()}.png`;
+            link.click();
         }
-    }["PalmPatternExtractor.useEffect"], []);
-    const downloadCreaseImage = ()=>{
-        if (!creaseImage) {
-            return;
-        }
-        const link = downloadLinkRef.current;
-        if (!link) {
-            return;
-        }
-        link.href = creaseImage;
-        link.download = `palm-crease-pattern-${Date.now()}.png`;
-        link.click();
-    };
+    }["PalmPatternExtractor.useCallback[downloadCreaseImage]"], [
+        creaseImage
+    ]);
     return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
         "aria-labelledby": "palm-pattern-heading",
         className: "rounded-2xl border border-emerald-950/8 bg-white px-4 py-4",
@@ -1362,12 +1430,12 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                             size: 17
                         }, void 0, false, {
                             fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                            lineNumber: 410,
+                            lineNumber: 653,
                             columnNumber: 11
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 406,
+                        lineNumber: 649,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1382,7 +1450,7 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                                         children: "Palm crease extraction"
                                     }, void 0, false, {
                                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                                        lineNumber: 415,
+                                        lineNumber: 658,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$git$2d$branch$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__GitBranch$3e$__["GitBranch"], {
@@ -1391,13 +1459,13 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                                         className: "ml-auto text-emerald-950/30"
                                     }, void 0, false, {
                                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                                        lineNumber: 422,
+                                        lineNumber: 665,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                                lineNumber: 414,
+                                lineNumber: 657,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1405,34 +1473,34 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                                 children: simulated ? 'Demo Mode — Simulated Palm Pattern' : count ? `${count} detected hand landmarks • camera image used only during extraction` : 'Waiting for landmarks'
                             }, void 0, false, {
                                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                                lineNumber: 429,
+                                lineNumber: 672,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 413,
+                        lineNumber: 656,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                lineNumber: 405,
+                lineNumber: 648,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                 className: "mt-4 rounded-xl bg-emerald-50/70 p-3",
                 children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                     className: "text-xs leading-5 text-emerald-950/65",
-                    children: "This extracts visible crease-like structures from the current camera frame inside the detected palm region. The original camera frame is not saved."
+                    children: "This extracts visible crease-like structures from the current camera frame inside the detected palm region. Hand landmarks define the region only; they are not drawn as the signature. The original camera frame is not saved."
                 }, void 0, false, {
                     fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                    lineNumber: 440,
+                    lineNumber: 683,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                lineNumber: 439,
+                lineNumber: 682,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -1447,14 +1515,14 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                         "aria-hidden": "true"
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 459,
+                        lineNumber: 703,
                         columnNumber: 9
                     }, this),
                     extracting ? 'Extracting crease pattern…' : 'Extract palm crease pattern'
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                lineNumber: 447,
+                lineNumber: 691,
                 columnNumber: 7
             }, this),
             error && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1463,7 +1531,7 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                 children: error
             }, void 0, false, {
                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                lineNumber: 467,
+                lineNumber: 711,
                 columnNumber: 9
             }, this),
             creaseImage && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1477,12 +1545,12 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                             className: "mx-auto max-h-72 w-full object-contain"
                         }, void 0, false, {
                             fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                            lineNumber: 478,
+                            lineNumber: 722,
                             columnNumber: 13
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 477,
+                        lineNumber: 721,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1490,7 +1558,7 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                         children: "Extracted crease structure • transparent PNG"
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 485,
+                        lineNumber: 729,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -1504,14 +1572,14 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                                 "aria-hidden": "true"
                             }, void 0, false, {
                                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                                lineNumber: 495,
+                                lineNumber: 739,
                                 columnNumber: 13
                             }, this),
                             "Download crease pattern PNG"
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 489,
+                        lineNumber: 733,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("a", {
@@ -1520,23 +1588,23 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                         "aria-hidden": "true"
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 499,
+                        lineNumber: 743,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                lineNumber: 476,
+                lineNumber: 720,
                 columnNumber: 9
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-        lineNumber: 401,
+        lineNumber: 644,
         columnNumber: 5
     }, this);
 }
-_s(PalmPatternExtractor, "jZHEp6VCXgtpS+v+O3XODfTgyw0=");
+_s(PalmPatternExtractor, "Ht/PrqRL7iRUBE0HjoMwoAOBfDQ=");
 _c = PalmPatternExtractor;
 var _c;
 __turbopack_context__.k.register(_c, "PalmPatternExtractor");
