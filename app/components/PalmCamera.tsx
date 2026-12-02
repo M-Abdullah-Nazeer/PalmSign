@@ -2,18 +2,76 @@
 
 import { Camera, CameraOff, CircleHelp, LoaderCircle, RefreshCw, ScanLine, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import type { RefObject } from 'react';
 import type { DetectionStatus, Point3D } from '../lib/types';
 
-type Props = { status: DetectionStatus; landmarks: Point3D[]; simulated: boolean; onStart: () => void; onStop: () => void; onDemo: () => void; error?: string };
+type Props = {
+  videoRef: RefObject<HTMLVideoElement | null>;
+  status: DetectionStatus;
+  landmarks: Point3D[];
+  simulated: boolean;
+  onStart: () => void;
+  onStop: () => void;
+  onDemo: () => void;
+  onPalmCaptured: (image: string) => void;
+  error?: string;
+};
 
 const EDGES: [number, number][] = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[9,13],[13,14],[14,15],[13,17],[17,18],[18,19],[0,17],[12,13],[12,16],[16,17],[9,13]];
 
-export function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, error }: Props) {
-  const videoRef = useRef<HTMLVideoElement>(null);
+export function PalmCamera({
+  videoRef,
+  status,
+  landmarks,
+  simulated,
+  onStart,
+  onStop,
+  onDemo,
+  onPalmCaptured,
+  error,
+}: Props) {
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const animRef = useRef<number | null>(null);
 
+
+  useEffect(() => {
+  if (status !== 'detected' || simulated) return;
+
+  const timeout = window.setTimeout(() => {
+    const video = videoRef.current;
+
+    if (
+      !video ||
+      video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+      landmarks.length < 21
+    ) {
+      return;
+    }
+
+    // Capture the current camera frame.
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const ctx = canvas.getContext('2d');
+
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Send the captured image to the parent component.
+    onPalmCaptured(canvas.toDataURL('image/png'));
+
+    // Stop the camera after capturing the frame.
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    video.srcObject = null;
+    onStop();
+  }, 1500);
+
+  return () => window.clearTimeout(timeout);
+}, [status, simulated, landmarks, onPalmCaptured, onStop]);
   useEffect(() => () => { if (animRef.current) cancelAnimationFrame(animRef.current); streamRef.current?.getTracks().forEach((track) => track.stop()); }, []);
   useEffect(() => {
     const draw = () => {

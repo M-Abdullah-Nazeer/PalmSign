@@ -461,11 +461,40 @@ const EDGES = [
         13
     ]
 ];
-function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, error }) {
-    const videoRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(null);
+function PalmCamera({ videoRef, status, landmarks, simulated, onStart, onStop, onDemo, onPalmCaptured, error }) {
     const overlayRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(null);
     const streamRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(null);
     const animRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(null);
+    (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>{
+        if (status !== 'detected' || simulated) return;
+        const timeout = window.setTimeout(()=>{
+            const video = videoRef.current;
+            if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || landmarks.length < 21) {
+                return;
+            }
+            // Capture the current camera frame.
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            // Send the captured image to the parent component.
+            onPalmCaptured(canvas.toDataURL('image/png'));
+            // Stop the camera after capturing the frame.
+            streamRef.current?.getTracks().forEach((track)=>track.stop());
+            streamRef.current = null;
+            video.srcObject = null;
+            onStop();
+        }, 1500);
+        return ()=>window.clearTimeout(timeout);
+    }, [
+        status,
+        simulated,
+        landmarks,
+        onPalmCaptured,
+        onStop
+    ]);
     (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>()=>{
             if (animRef.current) cancelAnimationFrame(animRef.current);
             streamRef.current?.getTracks().forEach((track)=>track.stop());
@@ -571,7 +600,7 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                         "aria-label": "Live camera feed for palm detection"
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmCamera.tsx",
-                        lineNumber: 53,
+                        lineNumber: 111,
                         columnNumber: 7
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("canvas", {
@@ -580,7 +609,7 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                         "aria-hidden": "true"
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmCamera.tsx",
-                        lineNumber: 54,
+                        lineNumber: 112,
                         columnNumber: 7
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -594,13 +623,13 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                         className: "animate-spin"
                                     }, void 0, false, {
                                         fileName: "[project]/app/components/PalmCamera.tsx",
-                                        lineNumber: 55,
+                                        lineNumber: 113,
                                         columnNumber: 251
                                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         className: `size-2 rounded-full ${simulated ? 'bg-amber-300' : 'bg-emerald-300'}`
                                     }, void 0, false, {
                                         fileName: "[project]/app/components/PalmCamera.tsx",
-                                        lineNumber: 55,
+                                        lineNumber: 113,
                                         columnNumber: 304
                                     }, this),
                                     " ",
@@ -608,7 +637,7 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/app/components/PalmCamera.tsx",
-                                lineNumber: 55,
+                                lineNumber: 113,
                                 columnNumber: 93
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -616,13 +645,13 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                 children: "On-device landmarks"
                             }, void 0, false, {
                                 fileName: "[project]/app/components/PalmCamera.tsx",
-                                lineNumber: 55,
+                                lineNumber: 113,
                                 columnNumber: 410
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/PalmCamera.tsx",
-                        lineNumber: 55,
+                        lineNumber: 113,
                         columnNumber: 7
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -636,14 +665,14 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                         className: "mb-1 inline mr-1"
                                     }, void 0, false, {
                                         fileName: "[project]/app/components/PalmCamera.tsx",
-                                        lineNumber: 56,
+                                        lineNumber: 114,
                                         columnNumber: 152
                                     }, this),
                                     "No camera frames are stored by Palm Sign."
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/app/components/PalmCamera.tsx",
-                                lineNumber: 56,
+                                lineNumber: 114,
                                 columnNumber: 94
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$circle$2d$help$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__CircleHelp$3e$__["CircleHelp"], {
@@ -652,13 +681,13 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                 "aria-hidden": "true"
                             }, void 0, false, {
                                 fileName: "[project]/app/components/PalmCamera.tsx",
-                                lineNumber: 56,
+                                lineNumber: 114,
                                 columnNumber: 252
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/PalmCamera.tsx",
-                        lineNumber: 56,
+                        lineNumber: 114,
                         columnNumber: 7
                     }, this),
                     status !== 'ready' && status !== 'detecting' && status !== 'detected' && !simulated && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -671,7 +700,7 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                     className: "mx-auto text-emerald-200"
                                 }, void 0, false, {
                                     fileName: "[project]/app/components/PalmCamera.tsx",
-                                    lineNumber: 57,
+                                    lineNumber: 115,
                                     columnNumber: 195
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -679,7 +708,7 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                     children: "Place your open palm inside the guide"
                                 }, void 0, false, {
                                     fileName: "[project]/app/components/PalmCamera.tsx",
-                                    lineNumber: 57,
+                                    lineNumber: 115,
                                     columnNumber: 253
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -687,18 +716,18 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                     children: "Keep your palm facing the camera with fingers comfortably separated."
                                 }, void 0, false, {
                                     fileName: "[project]/app/components/PalmCamera.tsx",
-                                    lineNumber: 57,
+                                    lineNumber: 115,
                                     columnNumber: 339
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/app/components/PalmCamera.tsx",
-                            lineNumber: 57,
+                            lineNumber: 115,
                             columnNumber: 169
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmCamera.tsx",
-                        lineNumber: 57,
+                        lineNumber: 115,
                         columnNumber: 95
                     }, this),
                     simulated && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -711,7 +740,7 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                     children: "Demo Mode"
                                 }, void 0, false, {
                                     fileName: "[project]/app/components/PalmCamera.tsx",
-                                    lineNumber: 58,
+                                    lineNumber: 116,
                                     columnNumber: 186
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -719,7 +748,7 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                     children: "Simulated Palm Pattern"
                                 }, void 0, false, {
                                     fileName: "[project]/app/components/PalmCamera.tsx",
-                                    lineNumber: 58,
+                                    lineNumber: 116,
                                     columnNumber: 278
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -727,24 +756,24 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                     children: "Camera or model initialization was unavailable. The preview uses synthetic landmark geometry and is clearly marked as simulated."
                                 }, void 0, false, {
                                     fileName: "[project]/app/components/PalmCamera.tsx",
-                                    lineNumber: 58,
+                                    lineNumber: 116,
                                     columnNumber: 357
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/app/components/PalmCamera.tsx",
-                            lineNumber: 58,
+                            lineNumber: 116,
                             columnNumber: 95
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmCamera.tsx",
-                        lineNumber: 58,
+                        lineNumber: 116,
                         columnNumber: 21
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/components/PalmCamera.tsx",
-                lineNumber: 52,
+                lineNumber: 110,
                 columnNumber: 5
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -759,14 +788,14 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                 size: 17
                             }, void 0, false, {
                                 fileName: "[project]/app/components/PalmCamera.tsx",
-                                lineNumber: 61,
+                                lineNumber: 119,
                                 columnNumber: 253
                             }, this),
                             " Start camera"
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/PalmCamera.tsx",
-                        lineNumber: 61,
+                        lineNumber: 119,
                         columnNumber: 7
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -777,14 +806,14 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                 size: 17
                             }, void 0, false, {
                                 fileName: "[project]/app/components/PalmCamera.tsx",
-                                lineNumber: 62,
+                                lineNumber: 120,
                                 columnNumber: 167
                             }, this),
                             " Stop"
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/PalmCamera.tsx",
-                        lineNumber: 62,
+                        lineNumber: 120,
                         columnNumber: 7
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -795,14 +824,14 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                                 size: 16
                             }, void 0, false, {
                                 fileName: "[project]/app/components/PalmCamera.tsx",
-                                lineNumber: 63,
+                                lineNumber: 121,
                                 columnNumber: 189
                             }, this),
                             " Demo mode"
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/PalmCamera.tsx",
-                        lineNumber: 63,
+                        lineNumber: 121,
                         columnNumber: 7
                     }, this),
                     error && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -810,19 +839,19 @@ function PalmCamera({ status, landmarks, simulated, onStart, onStop, onDemo, err
                         children: error
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmCamera.tsx",
-                        lineNumber: 64,
+                        lineNumber: 122,
                         columnNumber: 17
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/components/PalmCamera.tsx",
-                lineNumber: 60,
+                lineNumber: 118,
                 columnNumber: 5
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/app/components/PalmCamera.tsx",
-        lineNumber: 51,
+        lineNumber: 109,
         columnNumber: 10
     }, this);
 }
@@ -837,94 +866,119 @@ __turbopack_context__.s([
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/next/dist/server/route-modules/app-page/vendored/ssr/react.js [app-ssr] (ecmascript)");
 'use client';
 ;
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm';
-function PalmDetector({ onStatus, onLandmarks, onError }) {
-    const videoRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(null);
+const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm';
+function PalmDetector({ videoRef, onStatus, onLandmarks, onError }) {
     const detectorRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(null);
     const frameRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(null);
-    const activeRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(false);
-    const lastVideoTime = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(-1);
-    const onStatusRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(onStatus);
-    const onLandmarksRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(onLandmarks);
-    const onErrorRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(onError);
-    onStatusRef.current = onStatus;
-    onLandmarksRef.current = onLandmarks;
-    onErrorRef.current = onError;
+    const mountedRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(false);
+    const lastVideoTimeRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(-1);
+    // Keep the latest callbacks without restarting model initialization.
+    const callbacksRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])({
+        onStatus,
+        onLandmarks,
+        onError
+    });
+    callbacksRef.current = {
+        onStatus,
+        onLandmarks,
+        onError
+    };
     (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>{
-        const init = async ()=>{
-            onStatusRef.current('initializing');
+        let cancelled = false;
+        let localDetector = null;
+        mountedRef.current = true;
+        callbacksRef.current.onStatus('initializing');
+        const initialize = async ()=>{
             try {
                 const { FilesetResolver, HandLandmarker } = await __turbopack_context__.A("[project]/node_modules/@mediapipe/tasks-vision/vision_bundle.mjs [app-ssr] (ecmascript, async loader)");
-                const vision = await FilesetResolver.forVisionTasks(WASM);
-                detectorRef.current = await HandLandmarker.createFromOptions(vision, {
+                if (cancelled) return;
+                const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+                if (cancelled) return;
+                localDetector = await HandLandmarker.createFromOptions(vision, {
                     baseOptions: {
-                        modelAssetPath: MODEL
+                        modelAssetPath: MODEL_URL
                     },
                     runningMode: 'VIDEO',
                     numHands: 1,
-                    minHandDetectionConfidence: .55,
-                    minHandPresenceConfidence: .55,
-                    minTrackingConfidence: .55
+                    minHandDetectionConfidence: 0.55,
+                    minHandPresenceConfidence: 0.55,
+                    minTrackingConfidence: 0.55
                 });
-                onStatusRef.current('ready');
+                if (cancelled) {
+                    localDetector.close();
+                    localDetector = null;
+                    return;
+                }
+                detectorRef.current = localDetector;
+                callbacksRef.current.onStatus('ready');
             } catch (error) {
+                if (cancelled) return;
                 const message = error instanceof Error ? error.message : 'Hand model could not be initialized.';
-                onErrorRef.current(message);
-                onStatusRef.current('error');
+                callbacksRef.current.onError(message);
+                callbacksRef.current.onStatus('error');
             }
         };
-        void init();
+        void initialize();
         return ()=>{
-            activeRef.current = false;
-            if (frameRef.current) cancelAnimationFrame(frameRef.current);
-            detectorRef.current?.close();
+            cancelled = true;
+            mountedRef.current = false;
+            if (frameRef.current !== null) {
+                cancelAnimationFrame(frameRef.current);
+                frameRef.current = null;
+            }
+            const detector = detectorRef.current ?? localDetector;
             detectorRef.current = null;
+            localDetector = null;
+            try {
+                detector?.close();
+            } catch  {
+            // Ignore errors while disposing an already-closed detector.
+            }
         };
     }, []);
     (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>{
-        const loop = ()=>{
+        let cancelled = false;
+        const detectFrame = ()=>{
+            if (cancelled || !mountedRef.current) return;
             const video = videoRef.current;
             const detector = detectorRef.current;
-            if (video && detector && video.readyState >= 2 && video.currentTime !== lastVideoTime.current) {
+            if (video && detector && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0 && video.currentTime !== lastVideoTimeRef.current) {
                 try {
                     const result = detector.detectForVideo(video, performance.now());
-                    lastVideoTime.current = video.currentTime;
-                    if (result.landmarks.length) {
-                        const points = result.landmarks[0].map((p)=>({
-                                x: p.x,
-                                y: p.y,
-                                z: p.z
+                    lastVideoTimeRef.current = video.currentTime;
+                    if (result.landmarks.length > 0) {
+                        const points = result.landmarks[0].map((point)=>({
+                                x: point.x,
+                                y: point.y,
+                                z: point.z
                             }));
-                        onLandmarksRef.current(points);
-                        onStatusRef.current('detected');
+                        callbacksRef.current.onLandmarks(points);
+                        callbacksRef.current.onStatus('detected');
                     } else {
-                        onLandmarksRef.current([]);
-                        onStatusRef.current('detecting');
+                        callbacksRef.current.onLandmarks([]);
+                        callbacksRef.current.onStatus('detecting');
                     }
                 } catch (error) {
-                    onErrorRef.current(error instanceof Error ? error.message : 'Detection failed.');
+                    const message = error instanceof Error ? error.message : 'Hand detection failed.';
+                    callbacksRef.current.onError(message);
                 }
             }
-            frameRef.current = requestAnimationFrame(loop);
+            if (!cancelled && mountedRef.current) {
+                frameRef.current = requestAnimationFrame(detectFrame);
+            }
         };
-        activeRef.current = true;
-        frameRef.current = requestAnimationFrame(loop);
+        frameRef.current = requestAnimationFrame(detectFrame);
         return ()=>{
-            activeRef.current = false;
-            if (frameRef.current) cancelAnimationFrame(frameRef.current);
+            cancelled = true;
+            if (frameRef.current !== null) {
+                cancelAnimationFrame(frameRef.current);
+                frameRef.current = null;
+            }
         };
-    }, []);
-    // This component owns the detector loop; expose its internal video attachment through a DOM query.
-    (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>{
-        const sync = ()=>{
-            const video = document.querySelector('[data-palm-video]');
-            if (video && videoRef.current !== video) videoRef.current = video;
-        };
-        const id = window.setInterval(sync, 500);
-        sync();
-        return ()=>window.clearInterval(id);
-    }, []);
+    }, [
+        videoRef
+    ]);
     return null;
 }
 }),
@@ -936,403 +990,294 @@ __turbopack_context__.s([
     ()=>PalmPatternExtractor
 ]);
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/next/dist/server/route-modules/app-page/vendored/ssr/react-jsx-dev-runtime.js [app-ssr] (ecmascript)");
+var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$circle$2d$check$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__CheckCircle2$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/circle-check.js [app-ssr] (ecmascript) <export default as CheckCircle2>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$download$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Download$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/download.js [app-ssr] (ecmascript) <export default as Download>");
-var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$git$2d$branch$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__GitBranch$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/git-branch.js [app-ssr] (ecmascript) <export default as GitBranch>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$scan$2d$search$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__ScanSearch$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/scan-search.js [app-ssr] (ecmascript) <export default as ScanSearch>");
+var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$loader$2d$circle$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__LoaderCircle$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/loader-circle.js [app-ssr] (ecmascript) <export default as LoaderCircle>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/next/dist/server/route-modules/app-page/vendored/ssr/react.js [app-ssr] (ecmascript)");
 'use client';
 ;
 ;
 ;
-const PALM_LANDMARKS = [
-    0,
-    5,
-    9,
-    13,
-    17
-];
-function clamp(value, min, max) {
-    return Math.max(min, Math.min(max, value));
-}
-function createPalmBounds(points, width, height) {
-    const palmPoints = PALM_LANDMARKS.map((index)=>points[index]).filter((point)=>Boolean(point));
-    if (palmPoints.length < 4) return null;
-    const xs = palmPoints.map((point)=>point.x * width);
-    const ys = palmPoints.map((point)=>point.y * height);
-    const minX = Math.min(...xs);
-    const maxX = Math.max(...xs);
-    const minY = Math.min(...ys);
-    const maxY = Math.max(...ys);
-    const palmWidth = Math.max(1, maxX - minX);
-    const palmHeight = Math.max(1, maxY - minY);
-    // Keep the crop focused on the palm. Too much background makes
-    // edge/texture detection look like "creases".
-    const paddingX = palmWidth * 0.28;
-    const paddingY = palmHeight * 0.32;
-    return {
-        left: clamp(Math.floor(minX - paddingX), 0, width - 1),
-        top: clamp(Math.floor(minY - paddingY), 0, height - 1),
-        right: clamp(Math.ceil(maxX + paddingX), 1, width),
-        bottom: clamp(Math.ceil(maxY + paddingY), 1, height)
-    };
-}
-function sample(gray, width, height, x, y) {
-    const xx = clamp(Math.round(x), 0, width - 1);
-    const yy = clamp(Math.round(y), 0, height - 1);
-    return gray[yy * width + xx];
-}
-function createCreaseImage(video, points) {
-    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth < 160 || video.videoHeight < 160 || points.length < 18) {
-        return null;
+const PROCESSING_STEPS = [
+    {
+        id: 'capturing',
+        label: 'Capturing camera image'
+    },
+    {
+        id: 'cropping',
+        label: 'Isolating palm region'
+    },
+    {
+        id: 'enhancing',
+        label: 'Enhancing image contrast'
+    },
+    {
+        id: 'extracting',
+        label: 'Preparing crease pattern'
+    },
+    {
+        id: 'complete',
+        label: 'Palm pattern ready'
     }
-    const sourceWidth = video.videoWidth;
-    const sourceHeight = video.videoHeight;
-    const sourceCanvas = document.createElement('canvas');
-    sourceCanvas.width = sourceWidth;
-    sourceCanvas.height = sourceHeight;
-    const sourceContext = sourceCanvas.getContext('2d', {
+];
+const clamp = (value, min, max)=>Math.max(min, Math.min(max, value));
+/**
+ * Crops the real camera pixels around the palm. MediaPipe landmarks are used
+ * only to locate the palm; they are never rendered as palm lines.
+ *
+ * This is palm-region capture/enhancement, not biometric palmprint recognition.
+ */ function capturePalmImage(video, points, enhance) {
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth < 160 || video.videoHeight < 160 || points.length < 18) return null;
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+    // Match a mirrored selfie preview, where normalized landmark X is mirrored.
+    const mirrored = document.createElement('canvas');
+    mirrored.width = width;
+    mirrored.height = height;
+    const mirroredContext = mirrored.getContext('2d', {
         willReadFrequently: true
     });
-    if (!sourceContext) return null;
-    /*
-   * The detector is displayed as a selfie/mirrored view. Mirror the frame
-   * and the landmarks into the same coordinate system before cropping.
-   */ sourceContext.save();
-    sourceContext.translate(sourceWidth, 0);
-    sourceContext.scale(-1, 1);
-    sourceContext.drawImage(video, 0, 0, sourceWidth, sourceHeight);
-    sourceContext.restore();
-    const mirroredPoints = points.map((point)=>({
-            ...point,
-            x: 1 - point.x
+    if (!mirroredContext) return null;
+    mirroredContext.translate(width, 0);
+    mirroredContext.scale(-1, 1);
+    mirroredContext.drawImage(video, 0, 0, width, height);
+    // Wrist, thumb base, and metacarpophalangeal joints outline the palm.
+    // Avoid fingertip landmarks so extended fingers do not dominate the crop.
+    const palmIndices = [
+        0,
+        1,
+        2,
+        5,
+        9,
+        13,
+        17
+    ];
+    const palmPoints = palmIndices.map((index)=>points[index]).filter((point)=>Boolean(point)).map((point)=>({
+            x: (1 - point.x) * width,
+            y: point.y * height
         }));
-    const bounds = createPalmBounds(mirroredPoints, sourceWidth, sourceHeight);
-    if (!bounds) return null;
+    if (palmPoints.length < 6) return null;
+    const minX = Math.min(...palmPoints.map((p)=>p.x));
+    const maxX = Math.max(...palmPoints.map((p)=>p.x));
+    const minY = Math.min(...palmPoints.map((p)=>p.y));
+    const maxY = Math.max(...palmPoints.map((p)=>p.y));
+    const palmWidth = maxX - minX;
+    const palmHeight = maxY - minY;
+    if (palmWidth < 45 || palmHeight < 45) return null;
+    // Include a little margin around the palm while limiting nearby background.
+    const left = clamp(Math.floor(minX - palmWidth * 0.18), 0, width - 1);
+    const right = clamp(Math.ceil(maxX + palmWidth * 0.18), left + 1, width);
+    const top = clamp(Math.floor(minY - palmHeight * 0.18), 0, height - 1);
+    const bottom = clamp(Math.ceil(maxY + palmHeight * 0.24), top + 1, height);
+    const bounds = {
+        left,
+        right,
+        top,
+        bottom
+    };
     const cropWidth = bounds.right - bounds.left;
     const cropHeight = bounds.bottom - bounds.top;
-    if (cropWidth < 100 || cropHeight < 100) return null;
-    const cropCanvas = document.createElement('canvas');
-    cropCanvas.width = cropWidth;
-    cropCanvas.height = cropHeight;
-    const cropContext = cropCanvas.getContext('2d', {
+    // Export at up to 2x the source crop size; upscaling does not add detail.
+    const scale = Math.min(2, 1800 / Math.max(cropWidth, cropHeight));
+    const output = document.createElement('canvas');
+    output.width = Math.max(1, Math.round(cropWidth * scale));
+    output.height = Math.max(1, Math.round(cropHeight * scale));
+    const ctx = output.getContext('2d', {
         willReadFrequently: true
     });
-    if (!cropContext) return null;
-    cropContext.drawImage(sourceCanvas, bounds.left, bounds.top, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
-    const image = cropContext.getImageData(0, 0, cropWidth, cropHeight);
-    const gray = new Float32Array(cropWidth * cropHeight);
-    for(let i = 0; i < gray.length; i += 1){
-        const p = i * 4;
-        /*
-     * Slight green-channel emphasis is useful for typical indoor camera
-     * images because it preserves subtle skin crease contrast without
-     * turning the whole palm into a dark silhouette.
-     */ gray[i] = image.data[p] * 0.28 + image.data[p + 1] * 0.50 + image.data[p + 2] * 0.22;
-    }
-    /*
-   * Small Gaussian-like blur. This suppresses pores and JPEG/camera noise
-   * while keeping the larger crease structures.
-   */ const blurred = new Float32Array(gray.length);
-    for(let y = 1; y < cropHeight - 1; y += 1){
-        for(let x = 1; x < cropWidth - 1; x += 1){
-            let sum = 0;
-            for(let dy = -1; dy <= 1; dy += 1){
-                for(let dx = -1; dx <= 1; dx += 1){
-                    const weight = dx === 0 && dy === 0 ? 4 : 1;
-                    sum += gray[(y + dy) * cropWidth + (x + dx)] * weight;
-                }
-            }
-            blurred[y * cropWidth + x] = sum / 12;
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(mirrored, bounds.left, bounds.top, cropWidth, cropHeight, 0, 0, output.width, output.height);
+    if (enhance) {
+        const frame = ctx.getImageData(0, 0, output.width, output.height);
+        const data = frame.data;
+        // Convert to grayscale and apply a gentle contrast stretch. This can make
+        // visible creases easier to inspect, but cannot recover unseen details.
+        let low = 255;
+        let high = 0;
+        const gray = new Uint8ClampedArray(output.width * output.height);
+        for(let i = 0; i < gray.length; i++){
+            const p = i * 4;
+            const value = Math.round(data[p] * 0.299 + data[p + 1] * 0.587 + data[p + 2] * 0.114);
+            gray[i] = value;
+            if (value < low) low = value;
+            if (value > high) high = value;
         }
-    }
-    /*
-   * IMPORTANT:
-   * The landmarks are used only to define where the palm is.
-   * They are never drawn as the signature.
-   *
-   * The previous implementation also mixed crop coordinates with source
-   * coordinates. Here the ROI is built directly in crop coordinates from
-   * normalized landmarks and the source dimensions.
-   */ const roi = new Uint8Array(cropWidth * cropHeight);
-    const roiPoints = PALM_LANDMARKS.map((index)=>mirroredPoints[index]).filter((point)=>Boolean(point)).map((point)=>({
-            x: point.x * sourceWidth - bounds.left,
-            y: point.y * sourceHeight - bounds.top
-        }));
-    const minX = Math.min(...roiPoints.map((p)=>p.x));
-    const maxX = Math.max(...roiPoints.map((p)=>p.x));
-    const minY = Math.min(...roiPoints.map((p)=>p.y));
-    const maxY = Math.max(...roiPoints.map((p)=>p.y));
-    const cx = (minX + maxX) / 2;
-    const padX = (maxX - minX) * 0.46;
-    const padTop = (maxY - minY) * 0.10;
-    const padBottom = (maxY - minY) * 0.46;
-    const polygon = [
-        {
-            x: minX - padX,
-            y: minY - padTop
-        },
-        {
-            x: maxX + padX,
-            y: minY - padTop
-        },
-        {
-            x: maxX + padX,
-            y: maxY + padBottom
-        },
-        {
-            x: cx,
-            y: maxY + padBottom * 1.04
-        },
-        {
-            x: minX - padX,
-            y: maxY + padBottom
+        const range = Math.max(1, high - low);
+        for(let i = 0; i < gray.length; i++){
+            const p = i * 4;
+            const value = clamp(Math.round((gray[i] - low) / range * 255), 0, 255);
+            data[p] = value;
+            data[p + 1] = value;
+            data[p + 2] = value;
+            data[p + 3] = 255;
         }
-    ];
-    for(let y = 0; y < cropHeight; y += 1){
-        for(let x = 0; x < cropWidth; x += 1){
-            let inside = false;
-            for(let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1){
-                const a = polygon[i];
-                const b = polygon[j];
-                if (a.y > y !== b.y > y && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) {
-                    inside = !inside;
-                }
-            }
-            if (inside) roi[y * cropWidth + x] = 1;
-        }
+        ctx.putImageData(frame, 0, 0);
     }
-    /*
-   * Crease detector:
-   *
-   * A crease is treated as a dark elongated valley. For each possible line
-   * direction, compare the centre pixel with pixels on BOTH SIDES,
-   * perpendicular to that line.
-   *
-   * This fixes the main weakness of the old detector, which compared pixels
-   * along the line direction and therefore responded strongly to blobs,
-   * texture and broad illumination changes.
-   */ const response = new Float32Array(gray.length);
-    const directions = [
-        [
-            1,
-            0
-        ],
-        [
-            0,
-            1
-        ],
-        [
-            0.7071,
-            0.7071
-        ],
-        [
-            0.7071,
-            -0.7071
-        ]
-    ];
-    for(let y = 3; y < cropHeight - 3; y += 1){
-        for(let x = 3; x < cropWidth - 3; x += 1){
-            const index = y * cropWidth + x;
-            if (!roi[index]) continue;
-            const centre = blurred[index];
-            let best = 0;
-            for (const [dx, dy] of directions){
-                /*
-         * Perpendicular vector to the candidate crease direction.
-         */ const px = -dy;
-                const py = dx;
-                const sideNearA = sample(blurred, cropWidth, cropHeight, x + px * 1.5, y + py * 1.5);
-                const sideNearB = sample(blurred, cropWidth, cropHeight, x - px * 1.5, y - py * 1.5);
-                const sideFarA = sample(blurred, cropWidth, cropHeight, x + px * 3, y + py * 3);
-                const sideFarB = sample(blurred, cropWidth, cropHeight, x - px * 3, y - py * 3);
-                const sides = (sideNearA + sideNearB + sideFarA + sideFarB) / 4;
-                /*
-         * Local darkness plus a mild local-contrast term. Broad dark areas
-         * are suppressed because their sides are also dark.
-         */ const contrast = Math.max(0, sides - centre);
-                const localAverage = (sample(blurred, cropWidth, cropHeight, x - 5, y) + sample(blurred, cropWidth, cropHeight, x + 5, y) + sample(blurred, cropWidth, cropHeight, x, y - 5) + sample(blurred, cropWidth, cropHeight, x, y + 5)) / 4;
-                const localContrast = Math.max(0, (localAverage - centre) * 0.55);
-                best = Math.max(best, contrast + localContrast);
-            }
-            response[index] = best;
-        }
+    return output.toDataURL('image/png');
+}
+async function extractCreaseLines(source) {
+    const image = new Image();
+    await new Promise((resolve, reject)=>{
+        image.onload = ()=>resolve();
+        image.onerror = ()=>reject(new Error('Could not load enhanced palm image.'));
+        image.src = source;
+    });
+    const width = image.naturalWidth;
+    const height = image.naturalHeight;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', {
+        willReadFrequently: true
+    });
+    if (!ctx) {
+        throw new Error('Canvas is not available.');
     }
-    /*
-   * Non-maximum suppression keeps the centre of a detected crease instead
-   * of filling the entire dark band.
-   */ const thinned = new Uint8Array(response.length);
-    for(let y = 3; y < cropHeight - 3; y += 1){
-        for(let x = 3; x < cropWidth - 3; x += 1){
-            const index = y * cropWidth + x;
-            const value = response[index];
-            if (!roi[index] || value <= 0) continue;
-            let strongerNeighbour = false;
-            for(let dy = -1; dy <= 1 && !strongerNeighbour; dy += 1){
-                for(let dx = -1; dx <= 1; dx += 1){
-                    if (dx === 0 && dy === 0) continue;
-                    if (response[(y + dy) * cropWidth + x + dx] > value) {
-                        strongerNeighbour = true;
-                        break;
-                    }
-                }
-            }
-            if (!strongerNeighbour) thinned[index] = 1;
-        }
+    // Create a grayscale copy of the palm image.
+    ctx.drawImage(image, 0, 0);
+    const original = ctx.getImageData(0, 0, width, height);
+    const grayCanvas = document.createElement('canvas');
+    grayCanvas.width = width;
+    grayCanvas.height = height;
+    const grayCtx = grayCanvas.getContext('2d', {
+        willReadFrequently: true
+    });
+    if (!grayCtx) {
+        throw new Error('Could not initialize grayscale processing.');
     }
-    const values = [];
-    for(let i = 0; i < response.length; i += 1){
-        if (roi[i] && thinned[i] && response[i] > 0) {
-            values.push(response[i]);
-        }
+    const grayFrame = grayCtx.createImageData(width, height);
+    const pixels = original.data;
+    const grayPixels = grayFrame.data;
+    for(let i = 0; i < pixels.length; i += 4){
+        const gray = Math.round(pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114);
+        grayPixels[i] = gray;
+        grayPixels[i + 1] = gray;
+        grayPixels[i + 2] = gray;
+        grayPixels[i + 3] = 255;
     }
-    if (values.length < 20) return null;
-    values.sort((a, b)=>a - b);
-    /*
-   * Keep a relatively small fraction of the strongest responses.
-   * This is intentionally stricter than the old 86th-percentile threshold,
-   * which could turn a large portion of the palm into one dark region.
-   */ const percentileIndex = Math.floor(values.length * 0.91);
-    const threshold = Math.max(4.0, values[Math.min(values.length - 1, percentileIndex)] ?? 4.0);
-    const mask = new Uint8Array(response.length);
-    for(let i = 0; i < response.length; i += 1){
-        if (roi[i] && thinned[i] && response[i] >= threshold) {
-            mask[i] = 1;
-        }
+    grayCtx.putImageData(grayFrame, 0, 0);
+    // Estimate the local skin brightness using a blurred copy.
+    const backgroundCanvas = document.createElement('canvas');
+    backgroundCanvas.width = width;
+    backgroundCanvas.height = height;
+    const backgroundCtx = backgroundCanvas.getContext('2d', {
+        willReadFrequently: true
+    });
+    if (!backgroundCtx) {
+        throw new Error('Could not initialize crease enhancement.');
     }
-    /*
-   * Remove isolated detections. A real crease should continue for several
-   * neighbouring pixels; this also removes small pores/specular noise.
-   */ const cleaned = new Uint8Array(mask.length);
-    for(let y = 1; y < cropHeight - 1; y += 1){
-        for(let x = 1; x < cropWidth - 1; x += 1){
-            const index = y * cropWidth + x;
-            if (!mask[index]) continue;
-            let neighbours = 0;
-            for(let dy = -1; dy <= 1; dy += 1){
-                for(let dx = -1; dx <= 1; dx += 1){
-                    if (dx === 0 && dy === 0) continue;
-                    if (mask[(y + dy) * cropWidth + x + dx]) {
-                        neighbours += 1;
-                    }
-                }
-            }
-            if (neighbours >= 1) cleaned[index] = 1;
-        }
+    backgroundCtx.filter = 'blur(7px)';
+    backgroundCtx.drawImage(grayCanvas, 0, 0);
+    backgroundCtx.filter = 'none';
+    const background = backgroundCtx.getImageData(0, 0, width, height).data;
+    const output = ctx.createImageData(width, height);
+    const result = output.data;
+    // Adjust these values if the output is too noisy or too faint.
+    const threshold = 7;
+    const strength = 4;
+    for(let i = 0; i < pixels.length; i += 4){
+        const localBrightness = background[i];
+        const localGray = grayPixels[i];
+        // Dark structures that differ from their local surroundings
+        // become visible. This is an enhancement filter, not
+        // anatomical crease recognition.
+        const darkness = localBrightness - localGray;
+        const intensity = Math.max(0, Math.min(255, (darkness - threshold) * strength));
+        result[i] = 15;
+        result[i + 1] = 23;
+        result[i + 2] = 42;
+        result[i + 3] = intensity;
     }
-    let detectedPixels = 0;
-    for(let i = 0; i < cleaned.length; i += 1){
-        detectedPixels += cleaned[i];
-    }
-    /*
-   * If almost the entire ROI is detected, extraction has failed rather than
-   * found a meaningful crease structure. Returning null lets the UI ask for
-   * better lighting instead of presenting a blob as a signature.
-   */ const roiPixels = roi.reduce((sum, value)=>sum + value, 0);
-    if (roiPixels === 0 || detectedPixels < 18 || detectedPixels > roiPixels * 0.075) {
-        return null;
-    }
-    const outputCanvas = document.createElement('canvas');
-    const scale = Math.min(3, Math.max(1, 1400 / Math.max(cropWidth, cropHeight)));
-    outputCanvas.width = Math.round(cropWidth * scale);
-    outputCanvas.height = Math.round(cropHeight * scale);
-    const outputContext = outputCanvas.getContext('2d');
-    if (!outputContext) return null;
-    /*
-   * Draw a transparent background. The exported image contains only the
-   * extracted crease-like lines.
-   */ const output = outputContext.createImageData(outputCanvas.width, outputCanvas.height);
-    const maxResponse = values[Math.floor(values.length * 0.995)] ?? threshold;
-    for(let y = 0; y < cropHeight; y += 1){
-        for(let x = 0; x < cropWidth; x += 1){
-            const sourceIndex = y * cropWidth + x;
-            if (!cleaned[sourceIndex]) continue;
-            const normalized = clamp((response[sourceIndex] - threshold) / Math.max(1, maxResponse - threshold), 0, 1);
-            const alpha = Math.round(150 + normalized * 105);
-            const startX = Math.floor(x * scale);
-            const startY = Math.floor(y * scale);
-            const endX = Math.max(startX + 1, Math.ceil((x + 1) * scale));
-            const endY = Math.max(startY + 1, Math.ceil((y + 1) * scale));
-            for(let yy = startY; yy < endY; yy += 1){
-                for(let xx = startX; xx < endX; xx += 1){
-                    const p = (yy * outputCanvas.width + xx) * 4;
-                    output.data[p] = 10;
-                    output.data[p + 1] = 38;
-                    output.data[p + 2] = 35;
-                    output.data[p + 3] = Math.max(output.data[p + 3], alpha);
-                }
-            }
-        }
-    }
-    outputContext.putImageData(output, 0, 0);
-    return outputCanvas.toDataURL('image/png');
+    ctx.putImageData(output, 0, 0);
+    return canvas.toDataURL('image/png');
 }
 function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
-    const [creaseImage, setCreaseImage] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(null);
+    const [palmImage, setPalmImage] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(null);
+    const [enhanced, setEnhanced] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(true);
     const [extracting, setExtracting] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
     const [error, setError] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(null);
-    const downloadLinkRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(null);
     const count = points.length;
-    const extractPalmCreases = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(()=>{
+    const [stage, setStage] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])('idle');
+    const waitForPaint = ()=>new Promise((resolve)=>{
+            requestAnimationFrame(()=>resolve());
+        });
+    const extractPalm = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(async ()=>{
         if (simulated) {
-            setError('Simulated mode does not contain a real camera image, so a real crease pattern cannot be extracted.');
+            setStage('error');
+            setError('Demo mode uses simulated landmarks. Enable the camera to process a real palm image.');
             return;
         }
         const video = videoRef?.current;
-        if (!video) {
-            setError('Camera video is not available yet.');
+        if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+            setStage('error');
+            setError('The camera image is not ready yet.');
             return;
         }
-        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth <= 0 || video.videoHeight <= 0) {
-            setError('Camera is still starting. Please wait for the live image.');
-            return;
-        }
-        if (points.length < 18) {
-            setError('Keep your palm inside the alignment guide first.');
+        if (count < 18) {
+            setStage('error');
+            setError('Place your open palm inside the camera guide and wait for detection.');
             return;
         }
         setExtracting(true);
         setError(null);
-        /*
-     * Capture the current frame, not a delayed React-rendered image.
-     */ window.requestAnimationFrame(()=>{
-            try {
-                const image = createCreaseImage(video, points);
-                if (!image) {
-                    setError('No clean crease structure was found. Try brighter, even lighting, keep your palm flat, and move slightly closer.');
-                    setCreaseImage(null);
-                    onExtracted?.(null);
-                    return;
-                }
-                setCreaseImage(image);
-                onExtracted?.(image);
-            } catch (captureError) {
-                console.warn('Palm crease extraction failed:', captureError);
-                setError('Palm crease extraction failed. Please try again.');
-                setCreaseImage(null);
-                onExtracted?.(null);
-            } finally{
-                setExtracting(false);
+        setStage('capturing');
+        try {
+            await waitForPaint();
+            // Stage 1: Capture and crop the actual camera pixels.
+            const croppedImage = capturePalmImage(video, points, false);
+            if (!croppedImage) {
+                throw new Error('Could not capture the palm. Improve lighting and reposition your hand.');
             }
-        });
+            setPalmImage(croppedImage);
+            await waitForPaint();
+            // Stage 2: Enhance grayscale contrast.
+            setStage('enhancing');
+            await waitForPaint();
+            const enhancedImage = enhanced ? capturePalmImage(video, points, true) : croppedImage;
+            if (!enhancedImage) {
+                throw new Error('Could not enhance the palm image.');
+            }
+            setPalmImage(enhancedImage);
+            await waitForPaint();
+            // Stage 3: Extract dark lines relative to the local background.
+            setStage('extracting');
+            await waitForPaint();
+            const creaseImage = await extractCreaseLines(enhancedImage);
+            setPalmImage(creaseImage);
+            onExtracted?.(creaseImage);
+            setStage('complete');
+        } catch (err) {
+            console.error('Palm processing failed:', err);
+            setStage('error');
+            setError(err instanceof Error ? err.message : 'Palm processing failed. Please try again.');
+        } finally{
+            setExtracting(false);
+        }
     }, [
+        count,
+        enhanced,
         onExtracted,
         points,
         simulated,
         videoRef
     ]);
-    const downloadCreaseImage = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(()=>{
-        if (!creaseImage) return;
-        const link = downloadLinkRef.current;
-        if (!link) return;
-        link.href = creaseImage;
-        link.download = `palm-crease-pattern-${Date.now()}.png`;
+    const downloadPalm = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(()=>{
+        if (!palmImage) return;
+        const link = document.createElement('a');
+        link.href = palmImage;
+        link.download = `palm-sign-palm-image-${Date.now()}.png`;
+        document.body.appendChild(link);
         link.click();
+        link.remove();
     }, [
-        creaseImage
+        palmImage
     ]);
     return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
         "aria-labelledby": "palm-pattern-heading",
-        className: "rounded-2xl border border-emerald-950/8 bg-white px-4 py-4",
+        className: "rounded-2xl border border-emerald-950/10 bg-white px-4 py-4",
         children: [
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                 className: "flex items-start gap-3",
@@ -1344,84 +1289,167 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                             size: 17
                         }, void 0, false, {
                             fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                            lineNumber: 653,
+                            lineNumber: 395,
                             columnNumber: 11
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 649,
+                        lineNumber: 394,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                         className: "min-w-0 flex-1",
                         children: [
-                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                className: "flex items-center gap-2",
-                                children: [
-                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h2", {
-                                        id: "palm-pattern-heading",
-                                        className: "text-sm font-semibold text-emerald-950",
-                                        children: "Palm crease extraction"
-                                    }, void 0, false, {
-                                        fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                                        lineNumber: 658,
-                                        columnNumber: 13
-                                    }, this),
-                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$git$2d$branch$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__GitBranch$3e$__["GitBranch"], {
-                                        size: 16,
-                                        "aria-hidden": "true",
-                                        className: "ml-auto text-emerald-950/30"
-                                    }, void 0, false, {
-                                        fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                                        lineNumber: 665,
-                                        columnNumber: 13
-                                    }, this)
-                                ]
-                            }, void 0, true, {
+                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h2", {
+                                id: "palm-pattern-heading",
+                                className: "text-sm font-semibold text-emerald-950",
+                                children: "Palm image capture"
+                            }, void 0, false, {
                                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                                lineNumber: 657,
+                                lineNumber: 398,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
-                                className: "mt-1 text-xs text-emerald-950/50",
-                                children: simulated ? 'Demo Mode — Simulated Palm Pattern' : count ? `${count} detected hand landmarks • camera image used only during extraction` : 'Waiting for landmarks'
+                                className: "mt-1 text-xs text-emerald-950/55",
+                                children: simulated ? 'Demo Mode — Simulated Palm Pattern' : count ? `${count} hand landmarks detected` : 'Waiting for hand detection'
                             }, void 0, false, {
                                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                                lineNumber: 672,
+                                lineNumber: 399,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 656,
+                        lineNumber: 397,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                lineNumber: 648,
+                lineNumber: 393,
+                columnNumber: 7
+            }, this),
+            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                className: "mt-4 rounded-xl bg-emerald-50/70 p-3 text-xs leading-5 text-emerald-950/70",
+                children: "Captures the actual camera pixels in the estimated palm region. Optional grayscale contrast enhancement can make visible creases easier to inspect. This is not biometric palmprint recognition."
+            }, void 0, false, {
+                fileName: "[project]/app/components/PalmPatternExtractor.tsx",
+                lineNumber: 405,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                className: "mt-4 rounded-xl bg-emerald-50/70 p-3",
-                children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
-                    className: "text-xs leading-5 text-emerald-950/65",
-                    children: "This extracts visible crease-like structures from the current camera frame inside the detected palm region. Hand landmarks define the region only; they are not drawn as the signature. The original camera frame is not saved."
-                }, void 0, false, {
-                    fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                    lineNumber: 683,
-                    columnNumber: 9
-                }, this)
-            }, void 0, false, {
+                className: "mt-4 rounded-xl border border-emerald-950/10 p-3",
+                "aria-live": "polite",
+                children: [
+                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                        className: "mb-3 text-xs font-semibold text-emerald-950",
+                        children: "Palm processing pipeline"
+                    }, void 0, false, {
+                        fileName: "[project]/app/components/PalmPatternExtractor.tsx",
+                        lineNumber: 414,
+                        columnNumber: 3
+                    }, this),
+                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                        className: "space-y-3",
+                        children: PROCESSING_STEPS.map((step, index)=>{
+                            const currentIndex = PROCESSING_STEPS.findIndex((item)=>item.id === stage);
+                            const completed = stage === 'complete' || currentIndex >= 0 && index < currentIndex;
+                            const active = step.id === stage && extracting;
+                            return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                className: "flex items-center gap-2.5",
+                                children: [
+                                    completed ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$circle$2d$check$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__CheckCircle2$3e$__["CheckCircle2"], {
+                                        size: 17,
+                                        className: "shrink-0 text-emerald-700",
+                                        "aria-hidden": "true"
+                                    }, void 0, false, {
+                                        fileName: "[project]/app/components/PalmPatternExtractor.tsx",
+                                        lineNumber: 434,
+                                        columnNumber: 13
+                                    }, this) : active ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$loader$2d$circle$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__LoaderCircle$3e$__["LoaderCircle"], {
+                                        size: 17,
+                                        className: "shrink-0 animate-spin text-emerald-700",
+                                        "aria-hidden": "true"
+                                    }, void 0, false, {
+                                        fileName: "[project]/app/components/PalmPatternExtractor.tsx",
+                                        lineNumber: 440,
+                                        columnNumber: 13
+                                    }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                        className: "grid size-[17px] shrink-0 place-items-center rounded-full border border-emerald-950/20 text-[10px] text-emerald-950/50",
+                                        children: index + 1
+                                    }, void 0, false, {
+                                        fileName: "[project]/app/components/PalmPatternExtractor.tsx",
+                                        lineNumber: 446,
+                                        columnNumber: 13
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                        className: `text-xs ${active || completed ? 'font-medium text-emerald-950' : 'text-emerald-950/45'}`,
+                                        children: step.label
+                                    }, void 0, false, {
+                                        fileName: "[project]/app/components/PalmPatternExtractor.tsx",
+                                        lineNumber: 451,
+                                        columnNumber: 11
+                                    }, this),
+                                    active && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                        className: "ml-auto text-[10px] text-emerald-700",
+                                        children: "In progress"
+                                    }, void 0, false, {
+                                        fileName: "[project]/app/components/PalmPatternExtractor.tsx",
+                                        lineNumber: 462,
+                                        columnNumber: 13
+                                    }, this)
+                                ]
+                            }, step.id, true, {
+                                fileName: "[project]/app/components/PalmPatternExtractor.tsx",
+                                lineNumber: 432,
+                                columnNumber: 9
+                            }, this);
+                        })
+                    }, void 0, false, {
+                        fileName: "[project]/app/components/PalmPatternExtractor.tsx",
+                        lineNumber: 418,
+                        columnNumber: 3
+                    }, this),
+                    stage === 'error' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                        className: "mt-3 text-xs text-red-700",
+                        children: "Processing stopped. Resolve the issue above and try again."
+                    }, void 0, false, {
+                        fileName: "[project]/app/components/PalmPatternExtractor.tsx",
+                        lineNumber: 472,
+                        columnNumber: 5
+                    }, this)
+                ]
+            }, void 0, true, {
                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                lineNumber: 682,
+                lineNumber: 410,
+                columnNumber: 1
+            }, this),
+            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
+                className: "mt-4 flex cursor-pointer items-center gap-2 text-sm text-emerald-950",
+                children: [
+                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("input", {
+                        type: "checkbox",
+                        checked: enhanced,
+                        onChange: (event)=>setEnhanced(event.target.checked),
+                        disabled: extracting,
+                        className: "accent-emerald-900"
+                    }, void 0, false, {
+                        fileName: "[project]/app/components/PalmPatternExtractor.tsx",
+                        lineNumber: 479,
+                        columnNumber: 9
+                    }, this),
+                    "Enhance contrast and save as grayscale"
+                ]
+            }, void 0, true, {
+                fileName: "[project]/app/components/PalmPatternExtractor.tsx",
+                lineNumber: 478,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                 type: "button",
-                onClick: extractPalmCreases,
+                onClick: extractPalm,
                 disabled: simulated || extracting || count < 18 || !videoRef?.current,
-                "aria-label": "Extract palm crease pattern",
+                "aria-label": "Capture palm image",
                 className: "mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-950 px-4 text-sm font-semibold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40",
                 children: [
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$scan$2d$search$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__ScanSearch$3e$__["ScanSearch"], {
@@ -1429,14 +1457,14 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                         "aria-hidden": "true"
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 703,
+                        lineNumber: 490,
                         columnNumber: 9
                     }, this),
-                    extracting ? 'Extracting crease pattern…' : 'Extract palm crease pattern'
+                    extracting ? 'Capturing palm image…' : 'Capture palm image'
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                lineNumber: 691,
+                lineNumber: 483,
                 columnNumber: 7
             }, this),
             error && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1445,40 +1473,39 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                 children: error
             }, void 0, false, {
                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                lineNumber: 711,
-                columnNumber: 9
+                lineNumber: 494,
+                columnNumber: 17
             }, this),
-            creaseImage && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+            palmImage && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                 className: "mt-4",
                 children: [
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                         className: "overflow-hidden rounded-2xl border border-emerald-950/10 bg-slate-100 p-3",
                         children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("img", {
-                            src: creaseImage,
-                            alt: "Extracted palm crease pattern",
-                            className: "mx-auto max-h-72 w-full object-contain"
+                            src: palmImage,
+                            alt: "Captured palm region from the camera",
+                            className: "mx-auto max-h-80 w-full object-contain"
                         }, void 0, false, {
                             fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                            lineNumber: 722,
+                            lineNumber: 499,
                             columnNumber: 13
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 721,
+                        lineNumber: 498,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
-                        className: "mt-2 text-center text-[11px] text-emerald-950/45",
-                        children: "Extracted crease structure • transparent PNG"
+                        className: "mt-2 text-center text-[11px] text-emerald-950/50",
+                        children: "Palm region image • PNG"
                     }, void 0, false, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 729,
+                        lineNumber: 501,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                         type: "button",
-                        onClick: downloadCreaseImage,
-                        "aria-label": "Download extracted palm crease pattern as PNG",
+                        onClick: downloadPalm,
                         className: "mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-950/10 bg-white px-4 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-50",
                         children: [
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$download$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Download$3e$__["Download"], {
@@ -1486,35 +1513,26 @@ function PalmPatternExtractor({ points, simulated, videoRef, onExtracted }) {
                                 "aria-hidden": "true"
                             }, void 0, false, {
                                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                                lineNumber: 739,
+                                lineNumber: 503,
                                 columnNumber: 13
                             }, this),
-                            "Download crease pattern PNG"
+                            "Download palm image PNG"
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 733,
-                        columnNumber: 11
-                    }, this),
-                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("a", {
-                        ref: downloadLinkRef,
-                        className: "hidden",
-                        "aria-hidden": "true"
-                    }, void 0, false, {
-                        fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                        lineNumber: 743,
+                        lineNumber: 502,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-                lineNumber: 720,
+                lineNumber: 497,
                 columnNumber: 9
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/app/components/PalmPatternExtractor.tsx",
-        lineNumber: 644,
+        lineNumber: 392,
         columnNumber: 5
     }, this);
 }
@@ -2154,17 +2172,13 @@ function generateSignatureImage(source, style) {
                     continue;
                 }
                 const luminance = red * 0.299 + green * 0.587 + blue * 0.114;
-                if (luminance < settings.threshold) {
-                    pixels[index] = 15;
-                    pixels[index + 1] = 23;
-                    pixels[index + 2] = 42;
-                    pixels[index + 3] = Math.round(alpha * settings.opacity);
-                } else {
-                    /*
-           * Remove everything that isn't part of the
-           * extracted crease structure.
-           */ pixels[index + 3] = 0;
-                }
+                // Preserve the transparent background created by the
+                // crease extractor and apply the selected signature style.
+                const visibility = Math.max(0, Math.min(1, (luminance + 1) / 256));
+                pixels[index] = 15;
+                pixels[index + 1] = 23;
+                pixels[index + 2] = 42;
+                pixels[index + 3] = Math.round(alpha * settings.opacity * visibility);
             }
             context.putImageData(imageData, 0, 0);
             resolve(canvas.toDataURL('image/png'));
@@ -2183,7 +2197,8 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
     const generate = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(async ()=>{
         if (!creaseImage) {
             setSignatureImage(null);
-            onGenerated?.(null);
+            setError(null);
+            onGeneratedRef.current?.(null);
             return;
         }
         setGenerating(true);
@@ -2191,24 +2206,27 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
         try {
             const generated = await generateSignatureImage(creaseImage, style);
             setSignatureImage(generated);
-            onGenerated?.(generated);
+            onGeneratedRef.current?.(generated);
         } catch  {
             setSignatureImage(null);
-            onGenerated?.(null);
+            onGeneratedRef.current?.(null);
             setError('Signature generation failed. Please extract the palm pattern again.');
         } finally{
             setGenerating(false);
         }
     }, [
         creaseImage,
-        onGenerated,
         style
     ]);
+    const onGeneratedRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(onGenerated);
     (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>{
-        void generate();
+        onGeneratedRef.current = onGenerated;
     }, [
-        generate
+        onGenerated
     ]);
+    // useEffect(() => {
+    //   void generate();
+    // }, [generate]);
     const downloadGeneratedSignature = ()=>{
         if (!signatureImage) {
             return;
@@ -2234,12 +2252,12 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                             size: 17
                         }, void 0, false, {
                             fileName: "[project]/app/components/SignatureGenerator.tsx",
-                            lineNumber: 215,
+                            lineNumber: 224,
                             columnNumber: 11
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/app/components/SignatureGenerator.tsx",
-                        lineNumber: 211,
+                        lineNumber: 220,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2253,12 +2271,12 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                                     children: "Signature generation"
                                 }, void 0, false, {
                                     fileName: "[project]/app/components/SignatureGenerator.tsx",
-                                    lineNumber: 220,
+                                    lineNumber: 229,
                                     columnNumber: 13
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                                lineNumber: 219,
+                                lineNumber: 228,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2266,19 +2284,19 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                                 children: simulated ? 'Demo Mode — simulated palm pattern' : creaseImage ? 'Generated from extracted palm crease structure' : 'Waiting for extracted palm pattern'
                             }, void 0, false, {
                                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                                lineNumber: 228,
+                                lineNumber: 237,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/SignatureGenerator.tsx",
-                        lineNumber: 218,
+                        lineNumber: 227,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                lineNumber: 210,
+                lineNumber: 219,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2289,7 +2307,7 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                         children: "Signature style"
                     }, void 0, false, {
                         fileName: "[project]/app/components/SignatureGenerator.tsx",
-                        lineNumber: 239,
+                        lineNumber: 248,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2306,7 +2324,7 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                                 children: "Clean"
                             }, void 0, false, {
                                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                                lineNumber: 248,
+                                lineNumber: 257,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2318,7 +2336,7 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                                 children: "Fine"
                             }, void 0, false, {
                                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                                lineNumber: 262,
+                                lineNumber: 271,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2330,19 +2348,19 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                                 children: "Bold"
                             }, void 0, false, {
                                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                                lineNumber: 276,
+                                lineNumber: 285,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/SignatureGenerator.tsx",
-                        lineNumber: 243,
+                        lineNumber: 252,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                lineNumber: 238,
+                lineNumber: 247,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2355,12 +2373,12 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                         className: "max-h-64 max-w-full object-contain"
                     }, void 0, false, {
                         fileName: "[project]/app/components/SignatureGenerator.tsx",
-                        lineNumber: 295,
+                        lineNumber: 304,
                         columnNumber: 13
                     }, this)
                 }, void 0, false, {
                     fileName: "[project]/app/components/SignatureGenerator.tsx",
-                    lineNumber: 294,
+                    lineNumber: 303,
                     columnNumber: 11
                 }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                     className: "flex min-h-48 items-center justify-center p-6 text-center",
@@ -2372,7 +2390,7 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                                 className: "mx-auto text-emerald-950/20"
                             }, void 0, false, {
                                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                                lineNumber: 304,
+                                lineNumber: 313,
                                 columnNumber: 15
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2380,23 +2398,23 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                                 children: generating ? 'Generating signature…' : 'Extract a palm pattern to generate your signature'
                             }, void 0, false, {
                                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                                lineNumber: 310,
+                                lineNumber: 319,
                                 columnNumber: 15
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/SignatureGenerator.tsx",
-                        lineNumber: 303,
+                        lineNumber: 312,
                         columnNumber: 13
                     }, this)
                 }, void 0, false, {
                     fileName: "[project]/app/components/SignatureGenerator.tsx",
-                    lineNumber: 302,
+                    lineNumber: 311,
                     columnNumber: 11
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                lineNumber: 292,
+                lineNumber: 301,
                 columnNumber: 7
             }, this),
             error && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2405,7 +2423,7 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                 children: error
             }, void 0, false, {
                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                lineNumber: 321,
+                lineNumber: 330,
                 columnNumber: 9
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2423,14 +2441,14 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                                 "aria-hidden": "true"
                             }, void 0, false, {
                                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                                lineNumber: 337,
+                                lineNumber: 346,
                                 columnNumber: 11
                             }, this),
                             "Regenerate"
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/SignatureGenerator.tsx",
-                        lineNumber: 330,
+                        lineNumber: 339,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2445,20 +2463,20 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                                 "aria-hidden": "true"
                             }, void 0, false, {
                                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                                lineNumber: 348,
+                                lineNumber: 357,
                                 columnNumber: 11
                             }, this),
                             "Download PNG"
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/components/SignatureGenerator.tsx",
-                        lineNumber: 341,
+                        lineNumber: 350,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                lineNumber: 329,
+                lineNumber: 338,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2466,13 +2484,13 @@ function SignatureGenerator({ simulated, creaseImage, onGenerated }) {
                 children: "Experimental palm-pattern-generated digital graphic. This is not biometric authentication, identity verification, or a guarantee of uniqueness or legal validity."
             }, void 0, false, {
                 fileName: "[project]/app/components/SignatureGenerator.tsx",
-                lineNumber: 353,
+                lineNumber: 362,
                 columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/app/components/SignatureGenerator.tsx",
-        lineNumber: 206,
+        lineNumber: 215,
         columnNumber: 5
     }, this);
 }
@@ -3251,6 +3269,10 @@ function Home() {
     const [highContrast, setHighContrast] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
     const [reducedMotion, setReducedMotion] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
     const [simplified, setSimplified] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
+    const videoRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(null);
+    // NEW: actual extracted crease image passed into SignatureGenerator.
+    const [creaseImage, setCreaseImage] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(null);
+    const [palmImage, setPalmImage] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(null);
     (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>{
         setHistory((0, __TURBOPACK__imported__module__$5b$project$5d2f$app$2f$lib$2f$storage$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["loadHistory"])());
     }, []);
@@ -3264,8 +3286,11 @@ function Home() {
         simplified
     ]);
     (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>{
-        if (reducedMotion) document.documentElement.style.setProperty('scroll-behavior', 'auto');
-        else document.documentElement.style.removeProperty('scroll-behavior');
+        if (reducedMotion) {
+            document.documentElement.style.setProperty('scroll-behavior', 'auto');
+        } else {
+            document.documentElement.style.removeProperty('scroll-behavior');
+        }
     }, [
         reducedMotion
     ]);
@@ -3282,6 +3307,7 @@ function Home() {
         })[key](value);
     const handleStart = ()=>{
         setSimulated(false);
+        setCreaseImage(null);
         setError('');
         setStatus('detecting');
     };
@@ -3289,11 +3315,13 @@ function Home() {
         setStatus('idle');
         setLandmarks(demo);
         setSimulated(true);
+        setCreaseImage(null);
     };
     const handleDemo = ()=>{
         setSimulated(true);
         setStatus('demo');
         setLandmarks(demo);
+        setCreaseImage(null);
         setError('');
     };
     const handleSave = ()=>{
@@ -3324,8 +3352,8 @@ function Home() {
                 onAccessibility: ()=>setAccessOpen(true)
             }, void 0, false, {
                 fileName: "[project]/app/page.tsx",
-                lineNumber: 53,
-                columnNumber: 5
+                lineNumber: 128,
+                columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$app$2f$components$2f$AccessibilityControls$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AccessibilityControls"], {
                 open: accessOpen,
@@ -3337,8 +3365,8 @@ function Home() {
                 set: set
             }, void 0, false, {
                 fileName: "[project]/app/page.tsx",
-                lineNumber: 54,
-                columnNumber: 5
+                lineNumber: 130,
+                columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("main", {
                 children: [
@@ -3349,8 +3377,8 @@ function Home() {
                                 className: "decorative pointer-events-none absolute -right-40 -top-48 size-[34rem] rounded-full bg-emerald-100/60 blur-3xl"
                             }, void 0, false, {
                                 fileName: "[project]/app/page.tsx",
-                                lineNumber: 56,
-                                columnNumber: 83
+                                lineNumber: 142,
+                                columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 className: "mx-auto max-w-7xl px-4 pb-14 pt-14 sm:px-6 sm:pt-20 lg:px-8 lg:pb-20",
@@ -3364,31 +3392,31 @@ function Home() {
                                                     size: 14
                                                 }, void 0, false, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 56,
-                                                    columnNumber: 477
+                                                    lineNumber: 146,
+                                                    columnNumber: 17
                                                 }, this),
                                                 " Camera → pattern → signature"
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 56,
-                                            columnNumber: 325
+                                            lineNumber: 145,
+                                            columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h1", {
                                             className: "mt-6 text-4xl font-semibold tracking-[-.04em] text-emerald-950 sm:text-6xl",
                                             children: "A signature inspired by the geometry of your palm."
                                         }, void 0, false, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 56,
-                                            columnNumber: 536
+                                            lineNumber: 148,
+                                            columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                             className: "mt-5 max-w-2xl text-base leading-7 text-emerald-950/60 sm:text-lg",
                                             children: "Palm Sign turns live hand landmarks into a refined, personal digital graphic — without saving raw camera video, frames, or palm photographs."
                                         }, void 0, false, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 56,
-                                            columnNumber: 682
+                                            lineNumber: 151,
+                                            columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                             className: "mt-7 flex flex-wrap gap-3 text-xs font-medium text-emerald-950/55",
@@ -3401,15 +3429,15 @@ function Home() {
                                                             className: "text-teal"
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 56,
-                                                            columnNumber: 1041
+                                                            lineNumber: 156,
+                                                            columnNumber: 19
                                                         }, this),
                                                         " On-device landmark processing"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 56,
-                                                    columnNumber: 990
+                                                    lineNumber: 155,
+                                                    columnNumber: 17
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                     className: "inline-flex items-center gap-1.5",
@@ -3419,38 +3447,38 @@ function Home() {
                                                             className: "text-teal"
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 56,
-                                                            columnNumber: 1175
+                                                            lineNumber: 159,
+                                                            columnNumber: 19
                                                         }, this),
                                                         " Four visual styles"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 56,
-                                                    columnNumber: 1124
+                                                    lineNumber: 158,
+                                                    columnNumber: 17
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 56,
-                                            columnNumber: 907
+                                            lineNumber: 154,
+                                            columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/app/page.tsx",
-                                    lineNumber: 56,
-                                    columnNumber: 298
+                                    lineNumber: 144,
+                                    columnNumber: 13
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/app/page.tsx",
-                                lineNumber: 56,
-                                columnNumber: 212
+                                lineNumber: 143,
+                                columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/page.tsx",
-                        lineNumber: 56,
-                        columnNumber: 7
+                        lineNumber: 141,
+                        columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
                         className: "mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12",
@@ -3460,56 +3488,64 @@ function Home() {
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                     children: [
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$app$2f$components$2f$PalmCamera$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["PalmCamera"], {
+                                            videoRef: videoRef,
                                             status: status,
                                             landmarks: landmarks,
                                             simulated: simulated,
                                             onStart: handleStart,
                                             onStop: handleStop,
                                             onDemo: handleDemo,
-                                            error: error
+                                            onPalmCaptured: (image)=>setPalmImage(image)
                                         }, void 0, false, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 59,
+                                            lineNumber: 169,
                                             columnNumber: 14
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$app$2f$components$2f$PalmDetector$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["PalmDetector"], {
+                                            videoRef: videoRef,
                                             onStatus: setStatus,
-                                            onLandmarks: (p)=>{
-                                                setLandmarks(p);
+                                            onLandmarks: (points)=>{
+                                                setLandmarks(points);
                                                 setSimulated(false);
                                             },
-                                            onError: (m)=>{
-                                                setError(m);
-                                                handleDemo();
+                                            onError: (message)=>{
+                                                setError(message);
+                                                setStatus('error');
                                             }
                                         }, void 0, false, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 59,
-                                            columnNumber: 163
+                                            lineNumber: 180,
+                                            columnNumber: 1
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                             className: "mt-3 grid gap-2 sm:grid-cols-2",
                                             children: [
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$app$2f$components$2f$PalmPatternExtractor$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["PalmPatternExtractor"], {
                                                     points: landmarks,
-                                                    simulated: simulated
+                                                    simulated: simulated,
+                                                    videoRef: videoRef,
+                                                    onExtracted: setCreaseImage
                                                 }, void 0, false, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 59,
-                                                    columnNumber: 346
+                                                    lineNumber: 194,
+                                                    columnNumber: 15
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$app$2f$components$2f$SignatureGenerator$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SignatureGenerator"], {
-                                                    simulated: simulated
+                                                    simulated: simulated,
+                                                    creaseImage: creaseImage,
+                                                    onGenerated: ()=>{
+                                                    // Existing callback
+                                                    }
                                                 }, void 0, false, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 59,
-                                                    columnNumber: 410
+                                                    lineNumber: 201,
+                                                    columnNumber: 17
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 59,
-                                            columnNumber: 298
+                                            lineNumber: 193,
+                                            columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                             className: "mt-3 flex flex-wrap items-center gap-2 text-xs text-emerald-950/50",
@@ -3521,34 +3557,34 @@ function Home() {
                                                             className: `size-1.5 rounded-full ${detected ? 'bg-emerald-500' : 'bg-emerald-950/20'}`
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 59,
-                                                            columnNumber: 654
+                                                            lineNumber: 212,
+                                                            columnNumber: 19
                                                         }, this),
                                                         detected ? '21 hand landmarks detected' : 'Waiting for a detected hand'
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 59,
-                                                    columnNumber: 543
+                                                    lineNumber: 211,
+                                                    columnNumber: 17
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                     children: "Tip: keep your hand steady for a cleaner result."
                                                 }, void 0, false, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 59,
-                                                    columnNumber: 822
+                                                    lineNumber: 219,
+                                                    columnNumber: 17
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 59,
-                                            columnNumber: 459
+                                            lineNumber: 210,
+                                            columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/app/page.tsx",
-                                    lineNumber: 59,
-                                    columnNumber: 9
+                                    lineNumber: 168,
+                                    columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                     className: "space-y-6",
@@ -3564,30 +3600,30 @@ function Home() {
                                                             children: "Customize"
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 60,
-                                                            columnNumber: 151
+                                                            lineNumber: 226,
+                                                            columnNumber: 19
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h2", {
                                                             className: "mt-1 text-xl font-semibold",
                                                             children: "Make it yours"
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 60,
-                                                            columnNumber: 238
+                                                            lineNumber: 227,
+                                                            columnNumber: 19
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 60,
-                                                    columnNumber: 129
+                                                    lineNumber: 225,
+                                                    columnNumber: 17
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$app$2f$components$2f$SignatureCustomizer$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SignatureCustomizer"], {
                                                     options: options,
                                                     setOptions: setOptions
                                                 }, void 0, false, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 60,
-                                                    columnNumber: 305
+                                                    lineNumber: 230,
+                                                    columnNumber: 17
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                                                     onClick: handleSave,
@@ -3597,43 +3633,43 @@ function Home() {
                                                             size: 17
                                                         }, void 0, false, {
                                                             fileName: "[project]/app/page.tsx",
-                                                            lineNumber: 60,
-                                                            columnNumber: 551
+                                                            lineNumber: 236,
+                                                            columnNumber: 19
                                                         }, this),
                                                         " Save to history"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/app/page.tsx",
-                                                    lineNumber: 60,
-                                                    columnNumber: 369
+                                                    lineNumber: 232,
+                                                    columnNumber: 17
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 60,
-                                            columnNumber: 36
+                                            lineNumber: 224,
+                                            columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$app$2f$components$2f$Disclaimer$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Disclaimer"], {}, void 0, false, {
                                             fileName: "[project]/app/page.tsx",
-                                            lineNumber: 60,
-                                            columnNumber: 607
+                                            lineNumber: 240,
+                                            columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/app/page.tsx",
-                                    lineNumber: 60,
-                                    columnNumber: 9
+                                    lineNumber: 223,
+                                    columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/app/page.tsx",
-                            lineNumber: 58,
-                            columnNumber: 81
+                            lineNumber: 167,
+                            columnNumber: 11
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/app/page.tsx",
-                        lineNumber: 58,
-                        columnNumber: 7
+                        lineNumber: 166,
+                        columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
                         className: "mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8",
@@ -3645,15 +3681,15 @@ function Home() {
                                         size: 14
                                     }, void 0, false, {
                                         fileName: "[project]/app/page.tsx",
-                                        lineNumber: 63,
-                                        columnNumber: 187
+                                        lineNumber: 247,
+                                        columnNumber: 13
                                     }, this),
                                     " Generated result"
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/app/page.tsx",
-                                lineNumber: 63,
-                                columnNumber: 72
+                                lineNumber: 246,
+                                columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 className: "grid gap-6 lg:grid-cols-[1.35fr_.65fr]",
@@ -3664,39 +3700,39 @@ function Home() {
                                         transparent: options.transparent
                                     }, void 0, false, {
                                         fileName: "[project]/app/page.tsx",
-                                        lineNumber: 63,
-                                        columnNumber: 288
+                                        lineNumber: 251,
+                                        columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$app$2f$components$2f$SignatureDownload$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SignatureDownload"], {
                                         svg: svg
                                     }, void 0, false, {
                                         fileName: "[project]/app/page.tsx",
-                                        lineNumber: 63,
-                                        columnNumber: 373
+                                        lineNumber: 256,
+                                        columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/app/page.tsx",
-                                lineNumber: 63,
-                                columnNumber: 232
+                                lineNumber: 250,
+                                columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/app/page.tsx",
-                        lineNumber: 63,
-                        columnNumber: 7
+                        lineNumber: 245,
+                        columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
                         className: "mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8",
                         children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$app$2f$components$2f$PrivacyCard$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["PrivacyCard"], {}, void 0, false, {
                             fileName: "[project]/app/page.tsx",
-                            lineNumber: 64,
-                            columnNumber: 72
+                            lineNumber: 261,
+                            columnNumber: 11
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/app/page.tsx",
-                        lineNumber: 64,
-                        columnNumber: 7
+                        lineNumber: 260,
+                        columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
                         className: "mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8",
@@ -3705,30 +3741,30 @@ function Home() {
                             onDelete: handleDelete
                         }, void 0, false, {
                             fileName: "[project]/app/page.tsx",
-                            lineNumber: 65,
-                            columnNumber: 73
+                            lineNumber: 265,
+                            columnNumber: 11
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/app/page.tsx",
-                        lineNumber: 65,
-                        columnNumber: 7
+                        lineNumber: 264,
+                        columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/app/page.tsx",
-                lineNumber: 55,
-                columnNumber: 5
+                lineNumber: 140,
+                columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$app$2f$components$2f$Footer$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Footer"], {}, void 0, false, {
                 fileName: "[project]/app/page.tsx",
-                lineNumber: 67,
-                columnNumber: 5
+                lineNumber: 269,
+                columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/app/page.tsx",
-        lineNumber: 52,
-        columnNumber: 10
+        lineNumber: 127,
+        columnNumber: 5
     }, this);
 }
 }),

@@ -3,61 +3,160 @@
 import { useEffect, useRef } from 'react';
 import type { DetectionStatus, Point3D } from '../lib/types';
 
-type Props = { onStatus: (status: DetectionStatus) => void; onLandmarks: (points: Point3D[]) => void; onError: (message: string) => void };
+type Props = {
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+  onStatus: (status: DetectionStatus) => void;
+  onLandmarks: (points: Point3D[]) => void;
+  onError: (message: string) => void;
+};
 
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm';
+const MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
-export function PalmDetector({ onStatus, onLandmarks, onError }: Props) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+const WASM_URL =
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm';
+
+export function PalmDetector({
+  videoRef,
+  onStatus,
+  onLandmarks,
+  onError,
+}: Props) {
   const detectorRef = useRef<import('@mediapipe/tasks-vision').HandLandmarker | null>(null);
   const frameRef = useRef<number | null>(null);
-  const activeRef = useRef(false);
-  const lastVideoTime = useRef(-1);
-  const onStatusRef = useRef(onStatus); const onLandmarksRef = useRef(onLandmarks); const onErrorRef = useRef(onError);
-  onStatusRef.current = onStatus; onLandmarksRef.current = onLandmarks; onErrorRef.current = onError;
+  const mountedRef = useRef(false);
+  const lastVideoTimeRef = useRef(-1);
+
+  // Keep the latest callbacks without restarting model initialization.
+  const callbacksRef = useRef({ onStatus, onLandmarks, onError });
+  callbacksRef.current = { onStatus, onLandmarks, onError };
 
   useEffect(() => {
-    const init = async () => {
-      onStatusRef.current('initializing');
+    let cancelled = false;
+    let localDetector: import('@mediapipe/tasks-vision').HandLandmarker | null = null;
+
+    mountedRef.current = true;
+    callbacksRef.current.onStatus('initializing');
+
+    const initialize = async () => {
       try {
-        const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision');
-        const vision = await FilesetResolver.forVisionTasks(WASM);
-        detectorRef.current = await HandLandmarker.createFromOptions(vision, { baseOptions: { modelAssetPath: MODEL }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: .55, minHandPresenceConfidence: .55, minTrackingConfidence: .55 });
-        onStatusRef.current('ready');
+        const { FilesetResolver, HandLandmarker } = await import(
+          '@mediapipe/tasks-vision'
+        );
+
+        if (cancelled) return;
+
+        const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+
+        if (cancelled) return;
+
+        localDetector = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: MODEL_URL },
+          runningMode: 'VIDEO',
+          numHands: 1,
+          minHandDetectionConfidence: 0.55,
+          minHandPresenceConfidence: 0.55,
+          minTrackingConfidence: 0.55,
+        });
+
+        if (cancelled) {
+          localDetector.close();
+          localDetector = null;
+          return;
+        }
+
+        detectorRef.current = localDetector;
+        callbacksRef.current.onStatus('ready');
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Hand model could not be initialized.';
-        onErrorRef.current(message); onStatusRef.current('error');
+        if (cancelled) return;
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Hand model could not be initialized.';
+        callbacksRef.current.onError(message);
+        callbacksRef.current.onStatus('error');
       }
     };
-    void init();
-    return () => { activeRef.current = false; if (frameRef.current) cancelAnimationFrame(frameRef.current); detectorRef.current?.close(); detectorRef.current = null; };
+
+    void initialize();
+
+    return () => {
+      cancelled = true;
+      mountedRef.current = false;
+
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
+
+      const detector = detectorRef.current ?? localDetector;
+      detectorRef.current = null;
+      localDetector = null;
+
+      try {
+        detector?.close();
+      } catch {
+        // Ignore errors while disposing an already-closed detector.
+      }
+    };
   }, []);
 
   useEffect(() => {
-    const loop = () => {
-      const video = videoRef.current; const detector = detectorRef.current;
-      if (video && detector && video.readyState >= 2 && video.currentTime !== lastVideoTime.current) {
+    let cancelled = false;
+
+    const detectFrame = () => {
+      if (cancelled || !mountedRef.current) return;
+
+      const video = videoRef.current;
+      const detector = detectorRef.current;
+
+      if (
+        video &&
+        detector &&
+        video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+        video.videoWidth > 0 &&
+        video.videoHeight > 0 &&
+        video.currentTime !== lastVideoTimeRef.current
+      ) {
         try {
           const result = detector.detectForVideo(video, performance.now());
-          lastVideoTime.current = video.currentTime;
-          if (result.landmarks.length) {
-            const points = result.landmarks[0].map((p) => ({ x: p.x, y: p.y, z: p.z }));
-            onLandmarksRef.current(points); onStatusRef.current('detected');
-          } else { onLandmarksRef.current([]); onStatusRef.current('detecting'); }
-        } catch (error) { onErrorRef.current(error instanceof Error ? error.message : 'Detection failed.'); }
-      }
-      frameRef.current = requestAnimationFrame(loop);
-    };
-    activeRef.current = true; frameRef.current = requestAnimationFrame(loop);
-    return () => { activeRef.current = false; if (frameRef.current) cancelAnimationFrame(frameRef.current); };
-  }, []);
+          lastVideoTimeRef.current = video.currentTime;
 
-  // This component owns the detector loop; expose its internal video attachment through a DOM query.
-  useEffect(() => {
-    const sync = () => { const video = document.querySelector<HTMLVideoElement>('[data-palm-video]'); if (video && videoRef.current !== video) videoRef.current = video; };
-    const id = window.setInterval(sync, 500); sync(); return () => window.clearInterval(id);
-  }, []);
+          if (result.landmarks.length > 0) {
+            const points: Point3D[] = result.landmarks[0].map((point) => ({
+              x: point.x,
+              y: point.y,
+              z: point.z,
+            }));
+
+            callbacksRef.current.onLandmarks(points);
+            callbacksRef.current.onStatus('detected');
+          } else {
+            callbacksRef.current.onLandmarks([]);
+            callbacksRef.current.onStatus('detecting');
+          }
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : 'Hand detection failed.';
+          callbacksRef.current.onError(message);
+        }
+      }
+
+      if (!cancelled && mountedRef.current) {
+        frameRef.current = requestAnimationFrame(detectFrame);
+      }
+    };
+
+    frameRef.current = requestAnimationFrame(detectFrame);
+
+    return () => {
+      cancelled = true;
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
+    };
+  }, [videoRef]);
 
   return null;
 }

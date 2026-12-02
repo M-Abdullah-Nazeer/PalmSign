@@ -5,7 +5,7 @@
       "routeType": "page",
       "response": "complete",
       "compute": "static",
-      "htmlSize": 39339,
+      "htmlSize": 32936,
       "experimentalBypassFor": [
         {
           "type": "header",
@@ -90,8 +90,8 @@
   "dynamicRoutes": {},
   "notFoundRoutes": [],
   "preview": {
-    "previewModeId": "f695e8ca89dda1fc44438572637a30dd",
-    "previewModeSigningKey": "b939b970867622d3526e44a7935d6918cba42f3f96f5b48f7fa26b6e69e1542c",
-    "previewModeEncryptionKey": "ddf5c8e08bb159edc49579e4bdb5838122779a348ebbd2838c5aabdc42d761ba"
+    "previewModeId": "5390751c42357e9dacecfd6e008bf759",
+    "previewModeSigningKey": "fa04e8af215b13b0420f1f234385e33c750eac5e6ccc5d9a669b34ae9f519e2e",
+    "previewModeEncryptionKey": "9d2109b9ba5bc0346cf3e041bf17a2bb457f5870577b74cfced1a3708c002d94"
   }
 }

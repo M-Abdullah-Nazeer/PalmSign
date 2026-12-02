@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, CheckCircle2, Fingerprint, ShieldCheck, WandSparkles } from 'lucide-react';
 import { Header } from './components/Header';
 import { AccessibilityControls } from './components/AccessibilityControls';
@@ -41,10 +41,10 @@ export default function Home() {
   const [highContrast, setHighContrast] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [simplified, setSimplified] = useState(false);
-
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   // NEW: actual extracted crease image passed into SignatureGenerator.
   const [creaseImage, setCreaseImage] = useState<string | null>(null);
-
+  const [palmImage, setPalmImage] = useState<string | null>(null);
   useEffect(() => {
     setHistory(loadHistory());
   }, []);
@@ -165,45 +165,48 @@ export default function Home() {
 
         <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
           <div className="grid gap-6 lg:grid-cols-[1.18fr_.82fr]">
-            <div>
-              <PalmCamera
-                status={status}
-                landmarks={landmarks}
-                simulated={simulated}
-                onStart={handleStart}
-                onStop={handleStop}
-                onDemo={handleDemo}
-                error={error}
-              />
+          
+            
+             <PalmCamera
+  videoRef={videoRef}
+  status={status}
+  landmarks={landmarks}
+  simulated={simulated}
+  onStart={handleStart}
+  onStop={handleStop}
+  onDemo={handleDemo}
+  onPalmCaptured={(image) => setPalmImage(image)}
+/>
 
-              <PalmDetector
-                onStatus={setStatus}
-                onLandmarks={(p) => {
-                  setLandmarks(p);
-                  setSimulated(false);
-                }}
-                onError={(m) => {
-                  setError(m);
-                  handleDemo();
-                }}
-              />
+<PalmDetector
+  videoRef={videoRef}
+  onStatus={setStatus}
+  onLandmarks={(points) => {
+    setLandmarks(points);
+    setSimulated(false);
+  }}
+  onError={(message) => {
+    setError(message);
+    setStatus('error');
+  }}
+/>
 
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <PalmPatternExtractor
-                  points={landmarks}
-                  simulated={simulated}
-                  onExtracted={setCreaseImage}
-                />
+              <PalmPatternExtractor
+  points={landmarks}
+  simulated={simulated}
+  videoRef={videoRef}
+  onExtracted={setCreaseImage}
+/>
 
                 <SignatureGenerator
-                  simulated={simulated}
-                  creaseImage={creaseImage}
-                  onGenerated={() => {
-                    // Generation is intentionally handled by SignatureGenerator.
-                    // Keep this callback available for the existing component API.
-                  }}
-                />
-              </div>
+  simulated={simulated}
+  creaseImage={creaseImage}
+  onGenerated={() => {
+    // Existing callback
+  }}
+/>
+              
 
               <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-emerald-950/50">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 ring-1 ring-emerald-950/8">
@@ -218,7 +221,7 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="space-y-6">
+            {/* <div className="space-y-6">
               <div className="rounded-[2rem] border border-emerald-950/10 bg-white p-5 shadow-soft sm:p-6">
                 <div className="mb-5">
                   <p className="text-xs font-semibold uppercase tracking-[.18em] text-teal">Customize</p>
@@ -236,7 +239,7 @@ export default function Home() {
               </div>
 
               <Disclaimer />
-            </div>
+            </div> */}
           </div>
         </section>
 

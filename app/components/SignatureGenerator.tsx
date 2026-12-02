@@ -8,6 +8,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -92,37 +93,37 @@ function generateSignatureImage(
        * We keep only dark pixels and discard the original
        * background/skin information.
        */
-      for (let index = 0; index < pixels.length; index += 4) {
-        const red = pixels[index];
-        const green = pixels[index + 1];
-        const blue = pixels[index + 2];
-        const alpha = pixels[index + 3];
+    
+for (let index = 0; index < pixels.length; index += 4) {
+  const red = pixels[index];
+  const green = pixels[index + 1];
+  const blue = pixels[index + 2];
+  const alpha = pixels[index + 3];
 
-        if (alpha === 0) {
-          continue;
-        }
+  if (alpha === 0) {
+    continue;
+  }
 
-        const luminance =
-          red * 0.299 +
-          green * 0.587 +
-          blue * 0.114;
+  const luminance =
+    red * 0.299 +
+    green * 0.587 +
+    blue * 0.114;
 
-        if (luminance < settings.threshold) {
-          pixels[index] = 15;
-          pixels[index + 1] = 23;
-          pixels[index + 2] = 42;
+  // Preserve the transparent background created by the
+  // crease extractor and apply the selected signature style.
+  const visibility = Math.max(
+    0,
+    Math.min(1, (luminance + 1) / 256),
+  );
 
-          pixels[index + 3] = Math.round(
-            alpha * settings.opacity,
-          );
-        } else {
-          /*
-           * Remove everything that isn't part of the
-           * extracted crease structure.
-           */
-          pixels[index + 3] = 0;
-        }
-      }
+  pixels[index] = 15;
+  pixels[index + 1] = 23;
+  pixels[index + 2] = 42;
+
+  pixels[index + 3] = Math.round(
+    alpha * settings.opacity * visibility,
+  );
+}
 
       context.putImageData(imageData, 0, 0);
 
@@ -155,37 +156,45 @@ export function SignatureGenerator({
     useState<string | null>(null);
 
   const generate = useCallback(async () => {
-    if (!creaseImage) {
-      setSignatureImage(null);
-      onGenerated?.(null);
-      return;
-    }
-
-    setGenerating(true);
+  if (!creaseImage) {
+    setSignatureImage(null);
     setError(null);
+    onGeneratedRef.current?.(null);
+    return;
+  }
 
-    try {
-      const generated = await generateSignatureImage(
-        creaseImage,
-        style,
-      );
+  setGenerating(true);
+  setError(null);
 
-      setSignatureImage(generated);
-      onGenerated?.(generated);
-    } catch {
-      setSignatureImage(null);
-      onGenerated?.(null);
-      setError(
-        'Signature generation failed. Please extract the palm pattern again.',
-      );
-    } finally {
-      setGenerating(false);
-    }
-  }, [creaseImage, onGenerated, style]);
+  try {
+    const generated = await generateSignatureImage(
+      creaseImage,
+      style,
+    );
 
-  useEffect(() => {
-    void generate();
-  }, [generate]);
+    setSignatureImage(generated);
+    onGeneratedRef.current?.(generated);
+  } catch {
+    setSignatureImage(null);
+    onGeneratedRef.current?.(null);
+
+    setError(
+      'Signature generation failed. Please extract the palm pattern again.',
+    );
+  } finally {
+    setGenerating(false);
+  }
+}, [creaseImage, style]);
+
+const onGeneratedRef = useRef(onGenerated);
+
+useEffect(() => {
+  onGeneratedRef.current = onGenerated;
+}, [onGenerated]);
+
+  // useEffect(() => {
+  //   void generate();
+  // }, [generate]);
 
   const downloadGeneratedSignature = () => {
     if (!signatureImage) {
