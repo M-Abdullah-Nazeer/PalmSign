@@ -1,7 +1,19 @@
 'use client';
+import '@/app/design-tokens.css';
+import '@/app/palm-pattern.css';
+
+import { capturePalmROI } from "@/app/lib/vision/palm-roi";
+import { preprocessPalm } from "@/app/lib/vision/preprocess";
+import { extractPalmFeatures } from "@/app/lib/vision/feature-extraction";
+import { generateFeatureSignatureSvg } from "@/app/lib/vision/feature-signature";
+import { selectPalmFeatures } from "@/app/lib/vision/feature-selection";
 
 import {
-  CheckCircle2,
+  extractCreaseLines as extractPalmCreaseStructures,
+} from "@/app/lib/vision/crease-extraction";
+import {
+  AlertCircle,
+  Check,
   Download,
   ScanSearch,
   LoaderCircle,
@@ -9,7 +21,9 @@ import {
 
 import {
   useCallback,
+  useEffect,
   useState,
+  useRef,
   type RefObject,
 } from 'react';
 import type { Point3D } from '../lib/types';
@@ -19,6 +33,14 @@ type PalmPatternExtractorProps = {
   simulated: boolean;
   videoRef?: RefObject<HTMLVideoElement | null>;
   onExtracted?: (image: string | null) => void;
+    onExtractionReady?: (handler: () => void) => void;
+  onExtractionStatus?: (status: {
+    extracting: boolean;
+    busy: boolean;
+    stage: string;
+    buttonLabel: string;
+  }) => void;
+
 };
 
 type Bounds = { left: number; top: number; right: number; bottom: number };
@@ -46,12 +68,7 @@ const PROCESSING_STEPS: {
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 
-/**
- * Crops the real camera pixels around the palm. MediaPipe landmarks are used
- * only to locate the palm; they are never rendered as palm lines.
- *
- * This is palm-region capture/enhancement, not biometric palmprint recognition.
- */
+
 function capturePalmImage(
   video: HTMLVideoElement,
   points: Point3D[],
@@ -268,6 +285,8 @@ export function PalmPatternExtractor({
   simulated,
   videoRef,
   onExtracted,
+  onExtractionReady,
+  onExtractionStatus,
 }: PalmPatternExtractorProps) {
   const [palmImage, setPalmImage] = useState<string | null>(null);
   const [enhanced, setEnhanced] = useState(true);
@@ -275,108 +294,169 @@ export function PalmPatternExtractor({
   const [error, setError] = useState<string | null>(null);
   const count = points.length;
   const [stage, setStage] = useState<ProcessingStage>('idle');
+  const [signatureSvg, setSignatureSvg] = useState<string | null>(null);
+  const [selectedPathCount, setSelectedPathCount] = useState(0);
+  const [extractionImages, setExtractionImages] = useState<{
+    cleaned: string;
+    skeleton: string;
+  } | null>(null);
 
- 
-const waitForPaint = () =>
-  new Promise<void>((resolve) => {
-    requestAnimationFrame(() => resolve());
-  });
+  const [processingImages, setProcessingImages] =
+    useState<{
+      grayscale: string;
+      enhanced: string;
+      denoised: string;
+      threshold: string;
+    } | null>(null);
 
-const extractPalm = useCallback(async () => {
-  if (simulated) {
-    setStage('error');
-    setError(
-      'Demo mode uses simulated landmarks. Enable the camera to process a real palm image.',
-    );
-    return;
-  }
+  const waitForPaint = () =>
+    new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve());
+    });
 
-  const video = videoRef?.current;
 
-  if (
-    !video ||
-    video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
-  ) {
-    setStage('error');
-    setError('The camera image is not ready yet.');
-    return;
-  }
+  const extractPalm = useCallback(async () => {
+    const video = videoRef?.current;
+    setExtractionImages(null);
+    if (!video) {
+      setError("Camera element is not available.");
+      return;
+    }
 
-  if (count < 18) {
-    setStage('error');
-    setError(
-      'Place your open palm inside the camera guide and wait for detection.',
-    );
-    return;
-  }
+    if (simulated) {
+      setError("Please start the real camera before capturing.");
+      return;
+    }
 
-  setExtracting(true);
-  setError(null);
-  setStage('capturing');
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      setError("Camera is not ready. Please try again.");
+      return;
+    }
 
-  try {
-    await waitForPaint();
+    if (points.length < 21) {
+      setError("Hand not detected. Keep your palm visible.");
+      return;
+    }
 
-    // Stage 1: Capture and crop the actual camera pixels.
-    const croppedImage = capturePalmImage(
-      video,
-      points,
-      false,
-    );
+    try {
+      setError("");
+      setProcessingImages(null);
+      setStage("capturing");
 
-    if (!croppedImage) {
-      throw new Error(
-        'Could not capture the palm. Improve lighting and reposition your hand.',
+      // Capture and crop the palm.
+      const result = capturePalmROI(video, points, {
+        mirror: true,
+        outputSize: 1024,
+      });
+
+      const originalImage = result.original.toDataURL("image/png");
+      const croppedImage = result.roi.canvas.toDataURL("image/png");
+
+      // Update previews immediately, before OpenCV processing.
+      setPalmImage(originalImage);
+      onExtracted?.(croppedImage);
+
+      setStage("enhancing");
+
+      // Process the already captured image.
+      const processed = await preprocessPalm(result.roi.canvas);
+
+
+      setProcessingImages({
+        grayscale: processed.grayscale.toDataURL("image/png"),
+        enhanced: processed.enhanced.toDataURL("image/png"),
+        denoised: processed.denoised.toDataURL("image/png"),
+        threshold: processed.threshold.toDataURL("image/png"),
+      });
+
+
+      const extracted = await extractPalmCreaseStructures(processed.threshold);
+
+      // Extract geometric features from the skeleton.
+      const features = extractPalmFeatures(extracted.skeleton);
+      const selection = selectPalmFeatures(features);
+
+      setSelectedPathCount(selection.selected.length);
+
+      const signatureSvg = generateFeatureSignatureSvg(
+        selection.selected,
+        {
+          color: "#172554",
+          strokeWidth: 4,
+          scale: 1,
+          rotation: 0,
+          transparent: true,
+        }
       );
+
+      setSignatureSvg(signatureSvg);
+
+
+
+      console.log("GENERATED SIGNATURE SVG:", signatureSvg);
+
+      console.log("SELECTED PALM PATHS:", selection.selected);
+
+      console.log("PALM PATH FEATURES:", {
+        endpoints: features.endpoints.length,
+        junctionClusters: features.junctions.length,
+        tracedPaths: features.segments.length,
+        samplePaths: features.segments.slice(0, 3),
+      });
+
+
+
+      console.log("EXTRACTED CANVASES:", {
+        cleaned: extracted.cleaned.width,
+        skeleton: extracted.skeleton.width,
+      });
+
+
+      setExtractionImages({
+        cleaned: extracted.cleaned.toDataURL("image/png"),
+        skeleton: extracted.skeleton.toDataURL("image/png"),
+      });
+
+      const cleanedURL = extracted.cleaned.toDataURL("image/png");
+      const skeletonURL = extracted.skeleton.toDataURL("image/png");
+
+      console.log("CLEANED URL LENGTH:", cleanedURL.length);
+      console.log("SKELETON URL LENGTH:", skeletonURL.length);
+
+      setExtractionImages({
+        cleaned: cleanedURL,
+        skeleton: skeletonURL,
+      });
+
+      console.log(
+        "Retained components:",
+        extracted.retainedComponents
+      );
+
+
+      setStage("complete");
+    } catch (error) {
+      console.error("Palm extraction error:", error);
+
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Palm capture failed."
+      );
+
+      setStage("error");
     }
+  }, [
+    videoRef,
+    simulated,
+    points,
+    onExtracted,
+  ]);
+  
+useEffect(() => {
+  onExtractionReady?.(extractPalm);
+}, [onExtractionReady, extractPalm]);
 
-    setPalmImage(croppedImage);
-    await waitForPaint();
-
-    // Stage 2: Enhance grayscale contrast.
-    setStage('enhancing');
-    await waitForPaint();
-
-    const enhancedImage = enhanced
-      ? capturePalmImage(video, points, true)
-      : croppedImage;
-
-    if (!enhancedImage) {
-      throw new Error('Could not enhance the palm image.');
-    }
-
-    setPalmImage(enhancedImage);
-    await waitForPaint();
-
-    // Stage 3: Extract dark lines relative to the local background.
-    setStage('extracting');
-    await waitForPaint();
-
-    const creaseImage = await extractCreaseLines(enhancedImage);
-
-    setPalmImage(creaseImage);
-    onExtracted?.(creaseImage);
-    setStage('complete');
-  } catch (err) {
-    console.error('Palm processing failed:', err);
-
-    setStage('error');
-    setError(
-      err instanceof Error
-        ? err.message
-        : 'Palm processing failed. Please try again.',
-    );
-  } finally {
-    setExtracting(false);
-  }
-}, [
-  count,
-  enhanced,
-  onExtracted,
-  points,
-  simulated,
-  videoRef,
-]);
 
   const downloadPalm = useCallback(() => {
     if (!palmImage) return;
@@ -388,123 +468,212 @@ const extractPalm = useCallback(async () => {
     link.remove();
   }, [palmImage]);
 
+  // ---- Presentation-only derivations (no change to capture logic) ----
+  // `extracting` is never set to true by the capture flow, so loading visuals
+  // are derived from `stage` instead.
+  const busy = extracting || stage === 'capturing' || stage === 'cropping' || stage === 'enhancing' || stage === 'extracting';
+  const statusKind = simulated ? 'demo' : count ? 'ready' : 'idle';
+  const buttonLabel = busy
+    ? 'Capturing palm image…'
+    : stage === 'complete'
+      ? 'Capture again'
+      : stage === 'error'
+        ? 'Try again'
+        : 'Capture palm image';
+
+  // Optional haptic confirmation on supported devices.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (stage === 'complete') navigator.vibrate(18);
+    if (stage === 'error') navigator.vibrate([30, 40, 30]);
+  }, [stage]);
+
+
+useEffect(() => {
+  onExtractionStatus?.({
+    extracting,
+    busy,
+    stage,
+    buttonLabel,
+  });
+}, [
+  extracting,
+  busy,
+  stage,
+  buttonLabel,
+  onExtractionStatus,
+]);
+
   return (
-    <section aria-labelledby="palm-pattern-heading" className="rounded-2xl border border-emerald-950/10 bg-white px-4 py-4">
-      <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-teal-700">
-          <ScanSearch size={17} />
+    <section aria-labelledby="palm-pattern-heading" className="pp grid w-full items-start gap-6 lg:grid-cols-2">
+
+      <div>
+      <header className="pp-head">
+        <span aria-hidden="true" className="pp-head__icon">
+          <ScanSearch size={20} />
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 id="palm-pattern-heading" className="text-sm font-semibold text-emerald-950">Palm image capture</h2>
-          <p className="mt-1 text-xs text-emerald-950/55">
-            {simulated ? 'Demo Mode — Simulated Palm Pattern' : count ? `${count} hand landmarks detected` : 'Waiting for hand detection'}
+        <div className="pp-head__text">
+          <h2 id="palm-pattern-heading" className="pp-title">Palm image capture</h2>
+          <p className="pp-status">
+            <span aria-hidden="true" className={`pp-dot ${statusKind === 'ready' ? 'pp-dot--ready' : statusKind === 'demo' ? 'pp-dot--demo' : ''}`} />
+            {simulated ? 'Demo mode — simulated palm pattern' : count ? `${count} hand landmarks detected` : 'Waiting for hand detection'}
           </p>
         </div>
-      </div>
+      </header>
 
-      <p className="mt-4 rounded-xl bg-emerald-50/70 p-3 text-xs leading-5 text-emerald-950/70">
+      <p className="pp-note p-4 my-4">
         Captures the actual camera pixels in the estimated palm region. Optional grayscale contrast enhancement can make visible creases easier to inspect. This is not biometric palmprint recognition.
       </p>
 
-      
-<div
-  className="mt-4 rounded-xl border border-emerald-950/10 p-3"
-  aria-live="polite"
->
-  <p className="mb-3 text-xs font-semibold text-emerald-950">
-    Palm processing pipeline
-  </p>
+      <div className="pp-panel" aria-live="polite">
+        <p className="pp-panel__title">Palm processing pipeline</p>
 
-  <div className="space-y-3">
-    {PROCESSING_STEPS.map((step, index) => {
-      const currentIndex = PROCESSING_STEPS.findIndex(
-        (item) => item.id === stage,
-      );
+        <ol className="pp-steps">
+          {PROCESSING_STEPS.map((step, index) => {
+            const currentIndex = PROCESSING_STEPS.findIndex(
+              (item) => item.id === stage,
+            );
 
-      const completed =
-        stage === 'complete' ||
-        (currentIndex >= 0 && index < currentIndex);
+            const completed =
+              stage === 'complete' ||
+              (currentIndex >= 0 && index < currentIndex);
 
-      const active =
-        step.id === stage && extracting;
+            const active =
+              step.id === stage && busy;
 
-      return (
-        <div key={step.id} className="flex items-center gap-2.5">
-          {completed ? (
-            <CheckCircle2
-              size={17}
-              className="shrink-0 text-emerald-700"
-              aria-hidden="true"
-            />
-          ) : active ? (
-            <LoaderCircle
-              size={17}
-              className="shrink-0 animate-spin text-emerald-700"
-              aria-hidden="true"
-            />
-          ) : (
-            <span className="grid size-[17px] shrink-0 place-items-center rounded-full border border-emerald-950/20 text-[10px] text-emerald-950/50">
-              {index + 1}
-            </span>
-          )}
 
-          <span
-            className={`text-xs ${
-              active || completed
-                ? 'font-medium text-emerald-950'
-                : 'text-emerald-950/45'
-            }`}
-          >
-            {step.label}
-          </span>
+            return (
+              <li
+                key={step.id}
+                className={`pp-step ${completed ? 'pp-step--done' : ''} ${active ? 'pp-step--active' : ''}`}
+              >
+                <span className="pp-step__mark" aria-hidden="true">
+                  {completed ? (
+                    <Check size={13} strokeWidth={3} />
+                  ) : active ? (
+                    <LoaderCircle size={14} className="pp-spin" />
+                  ) : (
+                    index + 1
+                  )}
+                </span>
 
-          {active && (
-            <span className="ml-auto text-[10px] text-emerald-700">
-              In progress
-            </span>
-          )}
-        </div>
-      );
-    })}
-  </div>
+                <span>{step.label}</span>
 
-  {stage === 'error' && (
-    <p className="mt-3 text-xs text-red-700">
-      Processing stopped. Resolve the issue above and try again.
-    </p>
-  )}
-</div>
+                {active && <span className="pp-step__tag">In progress</span>}
+              </li>
+            );
+          })}
+        </ol>
 
-      <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm text-emerald-950">
-        <input type="checkbox" checked={enhanced} onChange={(event) => setEnhanced(event.target.checked)} disabled={extracting} className="accent-emerald-900" />
+        {stage === 'error' && (
+          <p className="pp-panel__error">
+            Processing stopped. Resolve the issue above and try again.
+          </p>
+        )}
+      </div>
+
+      <label className="pp-switch">
+        <input type="checkbox" checked={enhanced} onChange={(event) => setEnhanced(event.target.checked)} disabled={extracting} />
+        <span className="pp-switch__track" aria-hidden="true" />
         Enhance contrast and save as grayscale
       </label>
 
-      <button
-        type="button"
-        onClick={extractPalm}
-        disabled={simulated || extracting || count < 18 || !videoRef?.current}
-        aria-label="Capture palm image"
-        className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-950 px-4 text-sm font-semibold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        <ScanSearch size={17} aria-hidden="true" />
-        {extracting ? 'Capturing palm image…' : 'Capture palm image'}
-      </button>
+         {palmImage && (
+            <div className="pp-group pb-5">
+              <h3 className="pp-group__title">Captured region</h3>
+              <div className="pp-fig__frame">
+                <img src={palmImage} alt="Captured palm region from the camera" className="pp-fig__img" />
+              </div>
+              <p className="pp-meta">Palm region image • PNG</p>
+              <button type="button" onClick={downloadPalm} className="pp-btn pp-btn--secondary">
+                <Download size={18} className="pp-btn__icon" aria-hidden="true" />
+                Download palm image PNG
+              </button>
+            </div>
+          )}
 
-      {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs leading-5 text-red-800">{error}</p>}
+      {error && (
+        <p key={error} role="alert" className="pp-alert pt-5">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>{error}</span>
+        </p>
+      )}
+</div>
 
-      {palmImage && (
-        <div className="mt-4">
-          <div className="overflow-hidden rounded-2xl border border-emerald-950/10 bg-slate-100 p-3">
-            <img src={palmImage} alt="Captured palm region from the camera" className="mx-auto max-h-80 w-full object-contain" />
-          </div>
-          <p className="mt-2 text-center text-[11px] text-emerald-950/50">Palm region image • PNG</p>
-          <button type="button" onClick={downloadPalm} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-950/10 bg-white px-4 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-50">
-            <Download size={17} aria-hidden="true" />
-            Download palm image PNG
-          </button>
+<div>
+      {(palmImage || processingImages || extractionImages || signatureSvg || busy) && (
+        <div className="pp-results">
+       
+
+          {(processingImages || busy) && (
+            <div className="pp-group">
+              <h3 className="pp-group__title">Processing stages</h3>
+              <div className="pp-grid">
+                {processingImages
+                  ? Object.entries(processingImages).map(([name, image]) => (
+                      <figure key={name} className="pp-fig">
+                        <figcaption className="pp-fig__cap">{name}</figcaption>
+                        <div className="pp-fig__frame">
+                          <img src={image} alt={`${name} palm processing`} className="pp-fig__img" />
+                        </div>
+                      </figure>
+                    ))
+                  : ['grayscale', 'enhanced', 'denoised', 'threshold'].map((name) => (
+                      <figure key={name} className="pp-fig" aria-hidden="true">
+                        <figcaption className="pp-fig__cap">{name}</figcaption>
+                        <div className="pp-skel" />
+                      </figure>
+                    ))}
+              </div>
+            </div>
+          )}
+
+          {extractionImages && (
+            <div className="pp-group">
+              <h3 className="pp-group__title">Crease extraction</h3>
+              <div className="pp-grid">
+                <figure className="pp-fig">
+                  <figcaption className="pp-fig__cap">Cleaned structures (CPS)</figcaption>
+                  <div className="pp-fig__frame">
+                    <img
+                      src={extractionImages.cleaned}
+                      alt="Cleaned palm structures"
+                      className="pp-fig__img pp-fig__img--cleaned"
+                    />
+                  </div>
+                </figure>
+                <figure className="pp-fig">
+                  <figcaption className="pp-fig__cap">Crease skeleton (PCSkeleton)</figcaption>
+                  <div className="pp-fig__frame">
+                    <img
+                      src={extractionImages.skeleton}
+                      alt="Palm crease skeleton"
+                      className="pp-fig__img"
+                    />
+                  </div>
+                </figure>
+              </div>
+            </div>
+          )}
+
+          {signatureSvg && (
+            <div className="pp-group">
+              <h3 className="pp-group__title">Generated palm signature</h3>
+              <div className="pp-signature">
+                <img
+                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(signatureSvg)}`}
+                  alt="Generated palm signature"
+                />
+              </div>
+              <p className="pp-caption">
+                Generated from {selectedPathCount} selected palm paths.
+              </p>
+            </div>
+          )}
         </div>
       )}
+      </div>
     </section>
   );
 }

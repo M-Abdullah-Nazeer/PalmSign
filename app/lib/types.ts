@@ -37,3 +37,4 @@ export type SignatureGraphic = {
   simulated: boolean;
   svg: string;
 };
+

@@ -45,6 +45,16 @@ export default function Home() {
   // NEW: actual extracted crease image passed into SignatureGenerator.
   const [creaseImage, setCreaseImage] = useState<string | null>(null);
   const [palmImage, setPalmImage] = useState<string | null>(null);
+
+const [extractPalm, setExtractPalm] = useState<() => void>(() => {});
+const section2Ref = useRef<HTMLElement>(null);
+const [extractionStatus, setExtractionStatus] = useState({
+  extracting: false,
+  busy: false,
+  stage: "idle",
+  buttonLabel: "Capture palm image",
+});
+
   useEffect(() => {
     setHistory(loadHistory());
   }, []);
@@ -63,6 +73,9 @@ export default function Home() {
     }
   }, [reducedMotion]);
 
+
+
+  
   const svg = useMemo(
     () => generateSignatureSvg(landmarks.length ? landmarks : demo, options),
     [landmarks, options],
@@ -137,134 +150,153 @@ export default function Home() {
         set={set}
       />
 
-      <main>
-        <section className="relative overflow-hidden border-b border-emerald-950/5">
-          <div className="decorative pointer-events-none absolute -right-40 -top-48 size-[34rem] rounded-full bg-emerald-100/60 blur-3xl" />
-          <div className="mx-auto max-w-7xl px-4 pb-14 pt-14 sm:px-6 sm:pt-20 lg:px-8 lg:pb-20">
-            <div className="max-w-3xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-950/8 bg-white px-3 py-1.5 text-xs font-semibold text-teal shadow-sm">
-                <Fingerprint size={14} /> Camera → pattern → signature
-              </div>
-              <h1 className="mt-6 text-4xl font-semibold tracking-[-.04em] text-emerald-950 sm:text-6xl">
-                A signature inspired by the geometry of your palm.
-              </h1>
-              <p className="mt-5 max-w-2xl text-base leading-7 text-emerald-950/60 sm:text-lg">
-                Palm Sign turns live hand landmarks into a refined, personal digital graphic — without saving raw camera video, frames, or palm photographs.
-              </p>
-              <div className="mt-7 flex flex-wrap gap-3 text-xs font-medium text-emerald-950/55">
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck size={14} className="text-teal" /> On-device landmark processing
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <WandSparkles size={14} className="text-teal" /> Four visual styles
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
+<main>
+        {/* ───────── Hero ───────── */}
+       
+{/* ───────── Hero ───────── */}
+<section className="relative overflow-hidden border-b border-emerald-950/5">
+  <div className="decorative pointer-events-none absolute -right-40 -top-48 size-[34rem] rounded-full bg-emerald-100/60 blur-3xl" />
 
-        <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-          <div className="grid gap-6 lg:grid-cols-[1.18fr_.82fr]">
-          
-            
-             <PalmCamera
-  videoRef={videoRef}
-  status={status}
-  landmarks={landmarks}
-  simulated={simulated}
-  onStart={handleStart}
-  onStop={handleStop}
-  onDemo={handleDemo}
-  onPalmCaptured={(image) => setPalmImage(image)}
-/>
+  <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 pb-14 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[1.18fr_.82fr] lg:gap-14 lg:px-8 lg:pb-20">
+    <div className="max-w-3xl">
+      <div className="inline-flex items-center gap-2 rounded-full border border-emerald-950/8 bg-white px-3 py-1.5 text-xs font-semibold text-teal shadow-sm">
+        <Fingerprint size={14} /> Camera → pattern → signature
+      </div>
 
-<PalmDetector
-  videoRef={videoRef}
-  onStatus={setStatus}
-  onLandmarks={(points) => {
-    setLandmarks(points);
-    setSimulated(false);
+      <h1 className="mt-6 text-4xl font-semibold tracking-[-.04em] text-emerald-950 sm:text-5xl lg:text-6xl">
+        A signature inspired by the geometry of your palm.
+      </h1>
+
+      <p className="mt-5 max-w-2xl text-base leading-7 text-emerald-950/60 sm:text-lg">
+        Palm Sign turns live hand landmarks into a refined, personal digital graphic — without saving raw camera video, frames, or palm photographs.
+      </p>
+
+      <div className="mt-7 flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-emerald-950/55">
+        <span className="inline-flex items-center gap-1.5">
+          <ShieldCheck size={14} className="text-teal" /> On-device landmark processing
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <WandSparkles size={14} className="text-teal" /> Four visual styles
+        </span>
+      </div>
+    </div>
+
+    <div className="w-full min-w-0">
+      <PalmCamera
+        videoRef={videoRef}
+        status={status}
+        landmarks={landmarks}
+        simulated={simulated}
+        onStart={handleStart}
+        onStop={handleStop}
+        onDemo={handleDemo}
+        onPalmCaptured={(image) => setPalmImage(image)}
+         onCaptureComplete={() => {
+    section2Ref.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
   }}
-  onError={(message) => {
-    setError(message);
-    setStatus('error');
-  }}
-/>
+        onExtractPalm={extractPalm}
+        extracting={extractionStatus.extracting}
+        busy={extractionStatus.busy}
+        count={landmarks.length}
+        stage={extractionStatus.stage}
+        buttonLabel={extractionStatus.buttonLabel}
+      />
 
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <PalmPatternExtractor
+      <PalmDetector
+        videoRef={videoRef}
+        onStatus={setStatus}
+        onLandmarks={(points) => {
+          setLandmarks(points);
+          setSimulated(false);
+        }}
+        onError={(message) => {
+          setError(message);
+          setStatus("error");
+        }}
+      />
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-emerald-950/50 pt-5">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 ring-1 ring-emerald-950/8">
+          <span
+            className={`size-1.5 rounded-full ${
+              detected ? "bg-emerald-500" : "bg-emerald-950/20"
+            }`}
+          />
+          {detected ? "21 hand landmarks detected" : "Waiting for a hand"}
+        </span>
+        <span>Tip: keep your hand steady for a cleaner result.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+        {/* ───────── Capture + generate ─────────
+            Was: a 2-col grid holding one child (empty right column) with a
+            nested grid that also swallowed the status pill. Now: one
+            container, two equal cards, status row spanning both. */}
+        <section    ref={section2Ref}
+  id="capture-section" className="scroll-mt-6 mx-auto w-full max-w-7xl px-4 py-0 sm:px-6 lg:px-8 lg:py-0">
+          <div className="grid w-full items-start gap-6 lg:grid-cols-1">
+            <div className="min-w-0">
+             
+<PalmPatternExtractor
   points={landmarks}
   simulated={simulated}
   videoRef={videoRef}
   onExtracted={setCreaseImage}
+  onExtractionReady={setExtractPalm}
+  onExtractionStatus={setExtractionStatus}
 />
 
-                <SignatureGenerator
-  simulated={simulated}
-  creaseImage={creaseImage}
-  onGenerated={() => {
-    // Existing callback
-  }}
-/>
-              
-
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-emerald-950/50">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 ring-1 ring-emerald-950/8">
-                  <span
-                    className={`size-1.5 rounded-full ${
-                      detected ? 'bg-emerald-500' : 'bg-emerald-950/20'
-                    }`}
-                  />
-                  {detected ? '21 hand landmarks detected' : 'Waiting for a detected hand'}
-                </span>
-                <span>Tip: keep your hand steady for a cleaner result.</span>
-              </div>
             </div>
 
-            {/* <div className="space-y-6">
-              <div className="rounded-[2rem] border border-emerald-950/10 bg-white p-5 shadow-soft sm:p-6">
-                <div className="mb-5">
-                  <p className="text-xs font-semibold uppercase tracking-[.18em] text-teal">Customize</p>
-                  <h2 className="mt-1 text-xl font-semibold">Make it yours</h2>
-                </div>
-
-                <SignatureCustomizer options={options} setOptions={setOptions} />
-
-                <button
-                  onClick={handleSave}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-950 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-900"
-                >
-                  <CheckCircle2 size={17} /> Save to history
-                </button>
-              </div>
-
-              <Disclaimer />
-            </div> */}
+            <div className="min-w-0">
+              <SignatureGenerator
+                simulated={simulated}
+                creaseImage={creaseImage}
+                onGenerated={() => {
+                  // Existing callback
+                }}
+              />
+            </div>
           </div>
+
+
         </section>
 
-        <section className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
+        {/* ───────── Generated result ───────── */}
+        {/* <section className="mx-auto w-full max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
           <div className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-emerald-950/45">
             <ArrowDown size={14} /> Generated result
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-[1.35fr_.65fr]">
-            <SignaturePreview
-              svg={svg}
-              simulated={simulated}
-              transparent={options.transparent}
-            />
-            <SignatureDownload svg={svg} />
+          <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_.65fr]">
+            <div className="min-w-0">
+              <SignaturePreview
+                svg={svg}
+                simulated={simulated}
+                transparent={options.transparent}
+              />
+            </div>
+            <div className="min-w-0">
+              <SignatureDownload svg={svg} />
+            </div>
           </div>
-        </section>
+        </section> */}
 
-        <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {/* ───────── Privacy ───────── */}
+        {/* <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <PrivacyCard />
-        </section>
+        </section> */}
 
-        <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
+        {/* ───────── History ───────── */}
+        {/* <section className="mx-auto w-full max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
           <SignatureHistory items={history} onDelete={handleDelete} />
-        </section>
+        </section> */}
       </main>
 
       <Footer />

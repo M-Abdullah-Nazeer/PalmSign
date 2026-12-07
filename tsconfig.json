@@ -34,7 +34,7 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/dev/types/**/*.ts"
-  ],
+, "app/lib/vision/types.ts"  ],
   "exclude": [
     "node_modules"
   ]
